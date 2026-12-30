@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { plural, primeiroNome } from '../../shared/numeros.ts'
+import { lerPct, pctTexto, plural, primeiroNome } from '../../shared/numeros.ts'
 import { type Resposta, useFazer, useVer } from '../kit/api.ts'
 import { dizer } from '../kit/ditos.tsx'
 import { useEu } from '../kit/eu.tsx'
@@ -49,6 +49,24 @@ export function Entregue({ x, aoFechar }: { x: { nome: string; senha: string } |
     </Caixa>
   )
 }
+function ComissaoDaPessoa({ id }: { id: number }) {
+  const c = useVer('empresa').data?.comissao
+  const mudar = useFazer('comissao.mudar')
+  const propria = c?.pessoas[id]
+  const [t, setT] = useState('')
+  useEffect(() => setT(propria === undefined ? '' : pctTexto(propria)), [propria])
+  if (!c) return null
+  const pct = lerPct(t)
+  return (
+    <section>
+      <h3>Comissão</h3>
+      <form className="lado-a-lado" onSubmit={(e) => { e.preventDefault(); mudar.rodar({ pessoa: id, pct: t.trim() ? pct : null }) }}>
+        <Campo nome="Por venda, em %" dica={`Em branco, vale a de todos: ${pctTexto(c.geral)}%.`}><input className="entrada" inputMode="decimal" placeholder={pctTexto(c.geral)} value={t} onChange={(e) => setT(e.target.value)} /></Campo>
+        <button className="botao" disabled={mudar.indo || (!!t.trim() && pct === null)}>Salvar</button>
+      </form>
+    </section>
+  )
+}
 type P = Extract<Resposta<'perfil'>, { completo: true }>
 export function EditarPessoa({ d, aberta, aoFechar, aoSenha }: { d: P; aberta: boolean; aoFechar: () => void; aoSenha: (x: { nome: string; senha: string }) => void }) {
   const eu = useEu()
@@ -64,6 +82,7 @@ export function EditarPessoa({ d, aberta, aoFechar, aoSenha }: { d: P; aberta: b
   return (
     <Gaveta aberta={aberta} aoFechar={aoFechar} setor="rh" titulo={`Cadastro de ${primeiroNome(p.nome)}`} pe={<button form="editar-pessoa" className="botao principal" disabled={salvar.indo}>Salvar</button>}>
       <form id="editar-pessoa" onSubmit={(e) => { e.preventDefault(); salvar.rodar({ id: p.id, ...f }) }}><Campos f={f} mudar={setF} id={p.id} /></form>
+      {eu.nivel === 1 && d.comissao && <ComissaoDaPessoa id={p.id} />}
       <section>
         <h3>Acesso</h3>
         <p className="apoio" style={{ marginBottom: 12 }}>A senha atual deixa de valer e a pessoa sai de todos os aparelhos.</p>

@@ -110,6 +110,12 @@ function Resumo({ d, joga }: { d: Cheio; joga: boolean }) {
             </dl>
           </div>
         </Bloco>
+        {d.comissao && (
+          <Bloco titulo={lidera ? 'Comissão da equipe neste mês' : 'Comissão neste mês'} icone="dinheiro" setor="vendas">
+            <p className="numerao cartaz" style={{ fontSize: 'clamp(38px, 5vw, 76px)' }}><Numero v={d.comissao.mes} como={reais} /></p>
+            <p className="apoio" style={{ marginTop: 10 }}>No mês passado, {reais(d.comissao.antes)}.{!lidera && d.comissao.pct > 0 && ` Hoje cada venda rende ${String(d.comissao.pct / 100).replace('.', ',')}%.`}</p>
+          </Bloco>
+        )}
         <Bloco titulo="Vendas por mês" setor="vendas">
           <Barras rotulo="Vendas dos últimos seis meses" altura={260} formatar={(v) => reaisCurto(v).replace('R$ ', '')} meta={{ valor: mes.meta, nome: 'Meta' }} dados={d.meses.map((m, i) => ({ nome: MESES_LONGOS[Number(m.mes.slice(5, 7)) - 1].slice(0, 3), valor: m.vendido, apagada: i < d.meses.length - 1, dica: <><b>{mesLongo(m.mes)} de {m.mes.slice(0, 4)}</b><span>Vendido <em>{reais(m.vendido)}</em></span>{mes.meta > 0 && <span>Da meta <em>{porcento(m.vendido / mes.meta)}</em></span>}</> }))} />
         </Bloco>

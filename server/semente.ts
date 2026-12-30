@@ -4,7 +4,9 @@ import { type Data, agora, diaDaSemana, diaUtil, hoje, inicioDaSemana, inicioDoM
 import { proximaSaida, type Repeticao, type Publico } from '../shared/avisos.ts'
 import { PONTOS, PONTOS_CONVERSA, conquistasDe, pontosDaVenda } from '../shared/jogo.ts'
 import { reaisCurto, semAcento } from '../shared/numeros.ts'
-import { criarEsquema, esvaziar, inserir, rodar, todos, transacao, um } from './bd.ts'
+import { MOTIVOS_VOLTA } from '../shared/clientes.ts'
+import { ajustar } from './ajustes.ts'
+import { criarEsquema, esvaziar, inserir, numero, rodar, todos, transacao, um } from './bd.ts'
 import { conferir, medidas } from './jogo.ts'
 import { guardarSenha } from './sessao.ts'
 import * as v from './validar.ts'
@@ -269,6 +271,31 @@ export function semear() {
     aviso({ titulo: 'Reunião das lideranças', texto: 'Revisão de metas do próximo mês, sala 2.', autor: 1, publico: 'cargo', alvo: [2, 3], primeira: `${amanha}T11:00:00`, confirma: true })
     aviso({ titulo: 'Primeira hora sem reunião', texto: 'Das 9h às 10h30 é hora de prospectar. Reunião interna só depois.', autor: 2, repete: 'uteis', primeira: `${somar(semana, -14)}T08:50:00`, saiu: [`${ultimoUtil}T08:50:00`], lidos: 0.85 })
     aviso({ titulo: 'Conferir comissão da equipe', texto: '', autor: 1, publico: 'eu', primeira: `${proximoUtil(somar(base, 3))}T15:00:00` })
+
+    // ---------- comissão, clientes, reuniões e uma proposta ----------
+    ajustar('comissao', { geral: 500, pessoas: {} })
+    ajustar('marca', { logo: '', cor: '#1f4f7a', dados: 'Rua das Palmeiras, 120, São Paulo\n(11) 90000-0100' })
+    for (const n of todos<{ id: number; lead_id: number; fechado_em: string }>("select id, lead_id, fechado_em from negocios where situacao = 'ganho' and fechado_em >= ? order by fechado_em", somar(base, -100))) {
+      const d = n.fechado_em.slice(0, 10)
+      for (const m of MOTIVOS_VOLTA) {
+        const em = m.dias ? proximoUtil(somar(d, m.dias)) : null
+        // quase tudo o que venceu já foi feito
+        if (em) inserir('voltas', { lead_id: n.lead_id, negocio_id: n.id, motivo: m.id, em, criada_em: n.fechado_em, feito_em: em < base && (em < somar(base, -4) || acaso() < 0.6) ? `${em}T10:00:00` : null })
+      }
+    }
+    for (const p of GENTE.filter((x) => x.cargo === 4)) {
+      const meus = todos<{ id: number; lead_id: number; em: string | null }>("select id, lead_id from negocios where dono_id = ? and situacao = 'aberto' order by valor desc limit 3", p.id)
+      meus.forEach((n, i) => {
+        const dia = i === 0 && diaUtil(base) && jaE.slice(11) < '16:00' ? base : proximoUtil(somar(base, 1 + i * 2 + int(0, 3)))
+        const h = dia === base ? Math.max(Number(jaE.slice(11, 13)) + 2, 14) : 9 + i * 2 + int(0, 1)
+        inserir('reunioes', { lead_id: n.lead_id, negocio_id: n.id, em: `${dia}T${String(Math.min(h, 18)).padStart(2, '0')}:${um_de(['00', '30'])}:00`, duracao: um_de([30, 45, 60]), local: um_de(['Por telefone', 'Na empresa do cliente', '']), pauta: um_de(['Mostrar o sistema funcionando', 'Fechar os detalhes da proposta', 'Tirar as dúvidas do dono']), criada_em: jaE })
+      })
+      if (meus[0]) {
+        const v = numero('select valor from negocios where id = ?', meus[0].id)
+        const parte = Math.round((v * 0.7) / 100) * 100
+        inserir('propostas', { negocio_id: meus[0].id, autor_id: p.id, itens: JSON.stringify([{ nome: 'Licença do sistema por 12 meses', qtd: 1, preco: parte }, { nome: 'Instalação e treinamento da equipe', qtd: 1, preco: v - parte }]), validade: somar(base, 12), condicoes: 'Entrada de 30% e o restante em 3 vezes. Começa em até 10 dias depois do aceite.', criada_em: jaE })
+      }
+    }
     inserir('historico', { em: jaE, pessoa_id: null, texto: 'Empresa de exemplo criada' })
   })
 }

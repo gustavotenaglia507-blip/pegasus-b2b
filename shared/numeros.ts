@@ -16,6 +16,12 @@ export function reaisCurto(centavos: number): string {
   return `R$ ${inteiroBR.format(v)}`
 }
 export const porcento = (n: number) => `${inteiroBR.format(n * 100)}%`
+/** Porcentagem em centésimos: "7,5" vira 750. */
+export const pctTexto = (p: number) => String(p / 100).replace('.', ',')
+export function lerPct(t: string): number | null {
+  const n = Number(t.trim().replace('%', '').replace(',', '.'))
+  return t.trim() && n >= 0 && n <= 100 ? Math.round(n * 100) : null
+}
 export const plural = (n: number, um: string, varios: string) => `${inteiro(n)} ${n === 1 ? um : varios}`
 /** 'R$ 12.500,50', '12500' ou '12,5 mil' viram centavos. */
 export function lerReais(t: string): number | null {

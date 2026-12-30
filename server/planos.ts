@@ -10,6 +10,9 @@ const mes = () => hoje().slice(0, 7)
 const atual = () => PLANOS.find((p) => p.id === um<{ plano: Plano }>('select plano from assinatura where id = 1')?.plano) ?? PLANOS[0]
 const gasto = (g: Gasto, m = mes()) => numero('select coalesce(sum(n), 0) from uso where mes = ? and tipo = ?', m, g)
 
+/** Logo e cor da empresa nas propostas são dos planos pagos. */
+export const temMarca = () => atual().id !== 'gratis'
+
 /** Separa antes de gastar, para dois pedidos juntos não passarem do limite. Pode liberar menos do que foi pedido. */
 export function reservar(g: Gasto, pedido: number) {
   const m = mes()

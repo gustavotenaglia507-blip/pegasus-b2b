@@ -8,9 +8,12 @@ import { comemorar } from '../kit/comemora.tsx'
 import { useEu } from '../kit/eu.tsx'
 import { Abertura, Caixa, Campo, Dinheiro, EscolhaPessoa, Gaveta, Numero, Opcoes, Pronto, Rosto, SelecaoPessoa, Vazio, useParam } from '../kit/pecas.tsx'
 import { Icone, type NomeIcone } from '../marca/icone.tsx'
+import { useNavigate } from 'react-router'
+import { BotaoReuniao } from './agenda.tsx'
 import { Historia } from './historia.tsx'
 import { Contatos } from './leads.tsx'
 import { DESENHO_ETAPA } from './painel.tsx'
+import { Perdas } from './perdas.tsx'
 
 type D = Resposta<'vendas'>
 type N = D['negocios'][number]
@@ -33,11 +36,11 @@ export default function Vendas() {
         frase={d && (d.negocios.length ? <><strong>{reaisCurto(d.total)}</strong> em {plural(d.negocios.length, 'negócio aberto', 'negócios abertos')}. {d.parados > 0 && <><span className="ruim">{plural(d.parados, 'está parado', 'estão parados')}</span> há mais de uma semana.</>}</> : 'Nenhum negócio aberto agora.')}
       >
         <EscolhaPessoa valor={pessoa} aoMudar={setPessoa} />
-        <Opcoes rotulo="Visão" valor={visao || 'quadro'} aoMudar={(v) => setVisao(v === 'quadro' ? null : v)} opcoes={[{ id: 'quadro', nome: 'Quadro', icone: 'todos' as NomeIcone }, ...(eu.gere ? [{ id: 'campo', nome: 'Por pessoa', icone: 'equipe' as NomeIcone }] : []), { id: 'fechados', nome: 'Fechados', icone: 'cadeado' as NomeIcone }]} />
+        <Opcoes rotulo="Visão" valor={visao || 'quadro'} aoMudar={(v) => setVisao(v === 'quadro' ? null : v)} opcoes={[{ id: 'quadro', nome: 'Quadro', icone: 'todos' as NomeIcone }, ...(eu.gere ? [{ id: 'campo', nome: 'Por pessoa', icone: 'equipe' as NomeIcone }] : []), { id: 'fechados', nome: 'Fechados', icone: 'cadeado' as NomeIcone }, ...(eu.gere ? [{ id: 'perdas', nome: 'Perdas', icone: 'perdido' as NomeIcone }] : [])]} />
         <button type="button" className="botao principal" onClick={() => setNovo(true)}><Icone nome="mais" t={16} />Novo negócio</button>
       </Abertura>
       <Pronto q={q} altura={520}>
-        {(d) => (visao === 'fechados' ? <Fechados d={d} abrir={setAberto} /> : visao === 'campo' && eu.gere ? <Campos d={d} abrir={setAberto} /> : <Quadro d={d} abrir={setAberto} fechar={setFim} gere={eu.gere} />)}
+        {(d) => (visao === 'perdas' && eu.gere ? <Perdas pessoa={pessoa ? Number(pessoa) : null} /> : visao === 'fechados' ? <Fechados d={d} abrir={setAberto} /> : visao === 'campo' && eu.gere ? <Campos d={d} abrir={setAberto} /> : <Quadro d={d} abrir={setAberto} fechar={setFim} gere={eu.gere} />)}
       </Pronto>
       <NegocioAberto id={aberto ? Number(aberto) : null} aoFechar={() => setAberto(null)} fechar={setFim} />
       <EscolherLead aberto={novo} aoFechar={() => setNovo(false)} aoCriar={(id) => { setNovo(false); setAberto(id) }} />
@@ -166,7 +169,7 @@ function Fechados({ d, abrir }: { d: D; abrir: (id: number) => void }) {
   const maxMotivo = Math.max(1, ...d.motivos.map((m) => m.n))
   return (
     <div className="colunas tres">
-      <section className="bloco" data-cheio="vendas"><Icone nome="ganho" t={96} monta /><p className="numerao cartaz"><Numero v={total} como={reaisCurto} /></p><header><h2>{plural(d.ganhos.length, 'venda', 'vendas')} em {mesLongo(d.hoje)}</h2></header>{lista(d.ganhos, false)}</section>
+      <section className="bloco" data-cheio="vendas"><Icone nome="ganho" t={96} monta /><p className="numerao cartaz"><Numero v={total} como={reaisCurto} /></p><header><h2>{plural(d.ganhos.length, 'venda', 'vendas')} em {mesLongo(d.hoje)}</h2></header>{d.comissao !== null && <p style={{ marginBottom: 16 }}>Comissão de <strong>{reais(d.comissao)}</strong></p>}{lista(d.ganhos, false)}</section>
       <section className="bloco"><Icone nome="perdido" t={96} monta /><p className="numerao cartaz"><Numero v={d.perdidos.reduce((s, n) => s + n.valor, 0)} como={reaisCurto} /></p><header><h2>{plural(d.perdidos.length, 'perdido', 'perdidos')} em {mesLongo(d.hoje)}</h2></header>{lista(d.perdidos, true)}</section>
       <section className="bloco"><header><h2>Motivos em 90 dias</h2></header>
         <ul className="canais">{d.motivos.map((m) => <li key={m.motivo}><div><strong>{m.motivo}</strong><span>{m.n}</span></div><span className="medida"><span style={{ width: `${(100 * m.n) / maxMotivo}%` }} /></span></li>)}</ul>
@@ -185,6 +188,8 @@ function NegocioAberto({ id, aoFechar, fechar }: { id: number | null; aoFechar: 
   const [texto, setTexto] = useState('')
   const [proximo, setProximo] = useState('')
   const [valor, setValor] = useState<number | null>(null)
+  const ir = useNavigate()
+  const propor = useFazer('proposta.criar', (r) => ir(`/proposta/${r.id}`))
   const mover = useFazer('negocio.mover')
   const editar = useFazer('negocio.editar')
   const reabrir = useFazer('negocio.reabrir')
@@ -211,7 +216,14 @@ function NegocioAberto({ id, aoFechar, fechar }: { id: number | null; aoFechar: 
               </>
             ) : <p className="apoio">{n.situacao === 'ganho' ? `Venda fechada em ${curta(n.fechado_em!)}` : `Perdido em ${curta(n.fechado_em!)}. ${n.motivo}`}</p>}
           </section>
-          <section><h3>{n.contato || 'Contato'}</h3><Contatos l={{ telefone: n.telefone, email: n.email, site: '' }} /></section>
+          <section><h3>{n.contato || 'Contato'}</h3><Contatos l={{ telefone: n.telefone, email: n.email, site: '' }} de={aberto ? { tipo: 'negocio', id: n.id, lead: n.lead_id, empresa: n.empresa } : undefined} />{aberto && <div style={{ marginTop: 14 }}><BotaoReuniao lead={{ id: n.lead_id, empresa: n.empresa }} proxima={n.reuniao} /></div>}</section>
+          {(aberto || n.propostas.length > 0) && (
+            <section>
+              <h3>Propostas</h3>
+              {n.propostas.length > 0 && <ul className="linhas" style={{ marginBottom: 14 }}>{n.propostas.map((p) => <li key={p.id}><div><button type="button" onClick={() => ir(`/proposta/${p.id}`)}><strong>Proposta {p.numero}</strong></button><p className="q">{p.situacao === 'enviada' ? `Enviada, vale até ${curta(p.validade)}` : 'Rascunho'}</p></div><strong>{reaisCurto(p.total)}</strong></li>)}</ul>}
+              {aberto && <button type="button" className="botao" disabled={propor.indo} onClick={() => propor.rodar({ negocio: n.id })}><Icone nome="proposta" t={18} />Nova proposta</button>}
+            </section>
+          )}
           {aberto && (
             <>
               <section>
@@ -246,21 +258,22 @@ function NegocioAberto({ id, aoFechar, fechar }: { id: number | null; aoFechar: 
 function Fechar({ fim, aoFechar }: { fim: Fim | null; aoFechar: () => void }) {
   const [valor, setValor] = useState<number | null>(null)
   const [motivo, setMotivo] = useState('')
+  const [renova, setRenova] = useState('0')
   const ganhar = useFazer('negocio.ganhar', () => {
     if (fim) comemorar({ empresa: fim.n.empresa, valor: valor ?? fim.n.valor })
     aoFechar()
   })
   const perder = useFazer('negocio.perder', aoFechar)
-  useEffect(() => { if (fim) setValor(fim.n.valor), setMotivo('') }, [fim])
+  useEffect(() => { if (fim) setValor(fim.n.valor), setMotivo(''), setRenova('0') }, [fim])
   const ganhou = fim?.tipo === 'ganho'
   return (
     <Caixa
       aberta={!!fim}
       aoFechar={aoFechar}
       titulo={ganhou ? `Venda para ${fim?.n.empresa}` : `Por que ${fim?.n.empresa} não fechou?`}
-      pe={<><button type="button" className="botao" onClick={aoFechar}>Cancelar</button>{ganhou ? <button type="button" className="botao principal" disabled={!valor || ganhar.indo} onClick={() => ganhar.rodar({ id: fim!.n.id, valor: valor! })}>Fechar venda</button> : <button type="button" className="botao principal" disabled={!motivo.trim() || perder.indo} onClick={() => perder.rodar({ id: fim!.n.id, motivo })}>Registrar perda</button>}</>}
+      pe={<><button type="button" className="botao" onClick={aoFechar}>Cancelar</button>{ganhou ? <button type="button" className="botao principal" disabled={!valor || ganhar.indo} onClick={() => ganhar.rodar({ id: fim!.n.id, valor: valor!, renova: Number(renova) })}>Fechar venda</button> : <button type="button" className="botao principal" disabled={!motivo.trim() || perder.indo} onClick={() => perder.rodar({ id: fim!.n.id, motivo })}>Registrar perda</button>}</>}
     >
-      {ganhou ? <Campo nome="Valor fechado"><Dinheiro valor={valor} aoMudar={setValor} autoFocus data-foco /></Campo> : (
+      {ganhou ? <div className="pilha"><Campo nome="Valor fechado"><Dinheiro valor={valor} aoMudar={setValor} autoFocus data-foco /></Campo><div className="campo"><span>O contrato renova?</span><Opcoes larga rotulo="Renovação" valor={renova} aoMudar={setRenova} opcoes={[{ id: '0', nome: 'Não' }, { id: '6', nome: 'Em 6 meses' }, { id: '12', nome: 'Em 1 ano' }]} /><small>O sistema lembra de acompanhar, pedir indicação{renova === '0' ? ' e vender de novo.' : ', vender de novo e renovar.'}</small></div></div> : (
         <div className="pilha">
           <div className="ramos">{MOTIVOS_PERDA.map((m) => <button key={m} type="button" aria-pressed={motivo === m} onClick={() => setMotivo(m)}>{m}</button>)}</div>
           <Campo nome="Ou escreva"><input className="entrada" value={motivo} maxLength={120} onChange={(e) => setMotivo(e.target.value)} /></Campo>

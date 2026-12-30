@@ -74,7 +74,7 @@
   .penas li:nth-child(6) { animation-delay: 225ms; }
   .penas li:nth-child(7) { animation-delay: 270ms; }
   .penas li:nth-child(8) { animation-delay: 315ms; }
-  .penas a { transition: width 420ms var(--mola), background-color var(--rapido), color var(--rapido); }
+  .penas a { transition: width 320ms var(--curva), background-color var(--rapido), color var(--rapido); }
   @keyframes chega-lado { from { translate: -110% 0; } }
   .lateral-marca:hover svg path { animation: bate-asa 640ms ease-in-out; }
   .lateral-marca svg path:nth-child(2) { animation-delay: 50ms; }
@@ -87,7 +87,7 @@
 
   /* ---------- o que se aperta afunda ---------- */
   :is(.botao, .opcoes button, .abas button, .ramos button, .resultados button, .etapas button, .fechar, .marcar input, .caixa):active:not(:disabled) { scale: 0.96; }
-  :is(.botao, .opcoes button, .abas button, .ramos button, .fechar) { transition: background-color var(--rapido), color var(--rapido), padding var(--calmo) var(--curva), scale 160ms var(--curva); }
+  :is(.botao, .opcoes button, .abas button, .ramos button, .fechar) { transition: background-color var(--rapido), color var(--rapido), scale 160ms var(--curva); }
   .fechar:hover { rotate: 0deg; }
 
   /* ---------- entradas ---------- */
@@ -206,8 +206,8 @@
   @keyframes pousa { from { transform: translate(-60vw, 30vh) rotate(-14deg) scale(0.5); opacity: 0; } }
   .filme-quadro { position: relative; aspect-ratio: 16 / 9; background: var(--n0); }
   .filme-quadro video { display: block; width: 100%; height: 100%; cursor: pointer; }
-  .filme-tocar { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 20px 28px 20px 46px; background: var(--cobre); color: var(--tinta); font-size: 22px; font-weight: 760; font-stretch: 114%; letter-spacing: -0.02em; border-radius: 0 0 0 60px / 0 0 0 100%; animation: sobe-tela 380ms var(--curva); transition: padding var(--calmo) var(--curva); }
-  .filme-tocar:hover { padding-left: 66px; }
+  .filme-tocar { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 20px 28px 20px 46px; background: var(--cobre); color: var(--tinta); font-size: 22px; font-weight: 760; font-stretch: 114%; letter-spacing: -0.02em; border-radius: 0 0 0 60px / 0 0 0 100%; animation: sobe-tela 380ms var(--curva); transition: background-color var(--rapido); }
+  .filme-tocar:hover { background: var(--prata); }
   .filme .filme-legenda { display: none; }
   .filme > header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 28px 18px; }
   .filme > header > div { min-width: 0; }

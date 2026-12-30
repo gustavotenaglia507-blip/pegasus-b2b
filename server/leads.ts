@@ -3,6 +3,7 @@ import { type Data, agora, diferenca, hoje, proximoUtil, somar } from '../shared
 import { ehCelular, foneBonito, lerCnpj, lerFone, plural, primeiroNome, semAcento } from '../shared/numeros.ts'
 import { type Valor, atualizar, inserir, lista, numero, rodar, todos, um } from './bd.ts'
 import { type Festa, juntarFestas, registrar } from './jogo.ts'
+import { proximaReuniao } from './reunioes.ts'
 import type { Ctx } from './sessao.ts'
 import * as v from './validar.ts'
 import { Falha, achar } from './validar.ts'
@@ -186,6 +187,7 @@ export const consultas = {
     const l = abrir(ctx, a.id)
     return {
       ...l,
+      reuniao: proximaReuniao(l.id),
       historia: todos<{ id: number; tipo: string; resultado: string; texto: string; em: string; quem: string; pontos: number }>('select a.id, a.tipo, a.resultado, a.texto, a.em, a.pontos, p.nome as quem from atividades a join pessoas p on p.id = a.pessoa_id where a.lead_id = ? order by a.em desc, a.id desc limit 60', l.id),
       negocios: todos<{ id: number; titulo: string; valor: number; etapa: string; situacao: string }>(`select id, titulo, valor, etapa, situacao from negocios where lead_id = ? and dono_id in (${lista(ctx.vejo)}) order by id desc`, l.id),
     }

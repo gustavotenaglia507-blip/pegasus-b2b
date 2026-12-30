@@ -141,7 +141,7 @@ function Voo({ d, children }: { d: D; children: React.ReactNode }) {
   )
 }
 
-const DESENHO_ATENCAO: Record<string, NomeIcone> = { fila: 'ligacao', fechar: 'fechamento', parados: 'relogio', vencidos: 'reuniao', semdono: 'leads' }
+const DESENHO_ATENCAO: Record<string, NomeIcone> = { fila: 'ligacao', fechar: 'fechamento', parados: 'relogio', vencidos: 'reuniao', semdono: 'leads', reunioes: 'reuniao', desfecho: 'reuniao', voltar: 'qualificado' }
 function Hoje({ d }: { d: D }) {
   if (!d.atencao.length) return d.leads ? <p className="hoje-limpo"><Icone nome="confere" t={72} monta />Nada atrasado hoje.</p> : null
   return (

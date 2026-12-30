@@ -15,7 +15,10 @@ import { consultas as equipe } from './equipe.ts'
 import { consultas as leads } from './leads.ts'
 import { consultas as painel } from './painel.ts'
 import { emCreditos } from '../shared/planos.ts'
+import { consultas as clientes } from './clientes.ts'
+import { motivoVolta } from '../shared/clientes.ts'
 import { creditos } from './planos.ts'
+import { consultas as reunioes } from './reunioes.ts'
 import type { Ctx } from './sessao.ts'
 import * as v from './validar.ts'
 import { Falha } from './validar.ts'
@@ -24,7 +27,7 @@ import { consultas as vendas } from './vendas.ts'
 const URL_IA = 'https://api.deepseek.com/chat/completions'
 type Fala = { de: 'eu' | 'peg'; texto: string; cru: string }
 /** O que a Peg deixa pronto. A tela mostra o resumo e só chama a ação depois do "Confirmar". */
-export type Proposta = { nome: 'aviso.agendar' | 'lead.editar' | 'negocio.registrar' | 'negocio.mover'; dados: Record<string, unknown>; resumo: string }
+export type Proposta = { nome: 'aviso.agendar' | 'lead.editar' | 'negocio.registrar' | 'negocio.mover' | 'reuniao.marcar'; dados: Record<string, unknown>; resumo: string }
 type Tipo = 'empresa' | 'contato' | 'nome' | 'pessoa' | 'nota'
 type Sala = { nomes: Map<string, string>; propostas: Proposta[] }
 
@@ -98,6 +101,15 @@ function ranking(ctx: Ctx, s: Sala, periodo: string) {
   const d = equipe.ranking(ctx, { periodo: ['mes', 'trimestre'].includes(periodo) ? periodo : 'semana' })
   return d.pessoas.slice(0, 20).map((p, i) => ({ posicao: i + 1, pessoa: codigo(s, 'pessoa', p.id, p.nome), pontos: p.pontos, nivel: p.nivel }))
 }
+function agenda(ctx: Ctx, s: Sala) {
+  const d = reunioes.agenda(ctx, {})
+  const ver = (r: (typeof d.reunioes)[number]) => ({ empresa: codigo(s, 'empresa', r.lead_id, r.empresa), dono: codigo(s, 'pessoa', r.dono_id ?? 0, r.dono ?? ''), em: r.em.slice(0, 16), minutos: r.duracao, situacao: r.situacao })
+  return { proximas_duas_semanas: d.reunioes.slice(0, 25).map(ver), ja_passaram_e_falta_dizer_como_foi: d.semDesfecho.slice(0, 10).map(ver) }
+}
+function voltar(ctx: Ctx, s: Sala) {
+  const d = clientes.clientes(ctx, {})
+  return { clientes: d.total.n, para_procurar_hoje: d.paraFazer, primeiros: d.fazer.slice(0, 10).map((c) => ({ empresa: codigo(s, 'empresa', c.lead_id, c.empresa), contato: codigo(s, 'contato', c.lead_id, c.contato), motivo: motivoVolta(c.motivo).nome, comprou: reais(c.valor), em: c.fechado_em.slice(0, 10) })) }
+}
 function quandoLigar(ctx: Ctx) {
   const d = leads.fila(ctx, {})
   return { ligacoes_por_hora_em_90_dias: d.horas, canais_em_30_dias: d.canais }
@@ -159,6 +171,15 @@ function mover(ctx: Ctx, s: Sala, a: Record<string, unknown>) {
   return propor(s, { nome: 'negocio.mover', dados: { id: n.id, etapa }, resumo: `Passar ${q.lead.empresa} de ${etapaNegocio(n.etapa as EtapaNegocio).nome} para ${etapaNegocio(etapa).nome}` })
 }
 
+function reuniao(ctx: Ctx, s: Sala, a: Record<string, unknown>) {
+  const q = qual(ctx, s, a.empresa)
+  if (!('lead' in q)) return q
+  const em = v.momento(a.quando)
+  if (em <= agora()) return { erro: 'esse horário já passou' }
+  const pauta = v.livre(revelar(ctx, String(a.assunto ?? ''), s), 500)
+  return propor(s, { nome: 'reuniao.marcar', dados: { lead: q.lead.id, em, duracao: 30, pauta }, resumo: `Reunião com ${q.lead.empresa}, ${quando(em)}${pauta ? `: ${pauta}` : ''}` })
+}
+
 // ---------- sem chave: respostas prontas ----------
 function pronta(ctx: Ctx, pergunta: string): string {
   const p = pergunta.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -198,8 +219,11 @@ const FERRAMENTAS: Record<string, { sobre: string; campos?: Record<string, unkno
   negocios_abertos: { sobre: 'Negócios em andamento, com valor, etapa, previsão e quais estão parados.', rodar: negocios },
   negocios_fechados: { sobre: 'O que foi vendido no mês e por que se perdeu negócio.', rodar: fechados },
   ranking: { sobre: 'A classificação da equipe por pontos.', campos: { periodo: PERIODO }, rodar: (c, s, a) => ranking(c, s, String(a.periodo)) },
+  agenda: { sobre: 'Reuniões marcadas nas próximas duas semanas e as que já passaram sem resultado.', rodar: agenda },
+  clientes_para_procurar: { sobre: 'Quem já comprou e está na hora de procurar: ver se deu certo, pedir indicação, vender de novo ou renovar.', rodar: voltar },
   quando_ligar: { sobre: 'Em que horas e canais as pessoas mais respondem.', rodar: (c) => quandoLigar(c) },
   preparar_lembrete: { sobre: 'Deixa um lembrete pronto, só para a própria pessoa.', campos: { titulo: T, quando: { type: 'string', description: 'AAAA-MM-DDTHH:MM' } }, rodar: lembrete },
+  preparar_reuniao: { sobre: 'Deixa pronta uma reunião com uma empresa, na agenda do responsável por ela.', campos: { empresa: EMPRESA, quando: { type: 'string', description: 'AAAA-MM-DDTHH:MM' }, assunto: T }, rodar: reuniao },
   preparar_anotacao: { sobre: 'Deixa uma anotação pronta para guardar em uma empresa.', campos: { empresa: EMPRESA, texto: T }, rodar: anotar },
   preparar_mudanca_de_etapa: { sobre: 'Deixa pronta a mudança de etapa de um negócio aberto. Não serve para vender nem perder.', campos: { empresa: EMPRESA, etapa: { type: 'string', enum: ETAPAS_NEGOCIO.map((e) => e.id) } }, rodar: mover },
 }
@@ -209,7 +233,7 @@ Agora é ${SEMANA[diaDaSemana(hoje())]}, ${agora().slice(0, 16)}. Quem fala com 
 Use as ferramentas para responder sobre os dados. Não invente números, clientes, preços nem descontos.
 Empresas, contatos, colegas e anotações chegam como códigos: [empresa 12], [contato 12], [pessoa 3], [nota 40]. Repita o código exatamente como veio; a tela troca pelo texto. Escreva só o código, sem repetir ao lado o nome que a pessoa digitou. Para mostrar uma anotação, cite o código dela; não comente que você não a lê.
 Você também escreve mensagens de WhatsApp, e-mails e roteiros de ligação quando pedirem. Chame o contato pelo primeiro nome com [nome N], onde N é o número do contato, e assine com [meu nome] e [nossa empresa]. Quem envia é a pessoa.
-Para lembrete, anotação ou mudança de etapa, use as ferramentas preparar_*. Elas só deixam pronto: diga para conferir e apertar Confirmar, e nunca diga que já foi feito.
+Para lembrete, reunião, anotação ou mudança de etapa, use as ferramentas preparar_*. Elas só deixam pronto: diga para conferir e apertar Confirmar, e nunca diga que já foi feito.
 Vender, perder, apagar, mexer em pessoas, senhas e cargos: diga que isso se faz na tela.`
 
 async function perguntarIA(ctx: Ctx, chave: string, conversa: Fala[]) {

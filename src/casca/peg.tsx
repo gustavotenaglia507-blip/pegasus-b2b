@@ -107,7 +107,7 @@ export function Peg() {
           <div className="peg-falas" role="log" aria-live="polite">
             {!falas.length && (
               <>
-                <p className="peg-fala">Oi, eu sou a Peg. Consulto a fila, os leads, os negócios, a equipe e o histórico de cada empresa. Escrevo mensagens e deixo lembretes e anotações prontos para você confirmar.</p>
+                <p className="peg-fala">Oi, eu sou a Peg. Consulto a fila, os leads, os negócios, a agenda, os clientes, a equipe e o histórico de cada empresa. Escrevo mensagens e deixo lembretes, reuniões e anotações prontos para você confirmar.</p>
                 <Resumo />
                 <div className="peg-sugestoes">{SUGESTOES.map((s) => <button key={s} type="button" className="botao menor" onClick={() => perguntar(s)}>{s}</button>)}</div>
               </>

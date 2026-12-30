@@ -29,6 +29,10 @@ const Perfil = lazy(() => import('./telas/perfil.tsx'))
 const Ranking = lazy(() => import('./telas/ranking.tsx'))
 const Hierarquia = lazy(() => import('./telas/hierarquia.tsx'))
 const Avisos = lazy(() => import('./telas/avisos.tsx'))
+const Agenda = lazy(() => import('./telas/agenda.tsx'))
+const Clientes = lazy(() => import('./telas/clientes.tsx'))
+const Proposta = lazy(() => import('./telas/proposta.tsx'))
+const Retorno = lazy(() => import('./casca/retorno.tsx'))
 const Empresa = lazy(() => import('./telas/empresa.tsx'))
 
 // a interface foi atualizada com a página aberta: os arquivos antigos sumiram, então recarrega
@@ -101,6 +105,9 @@ function Casca() {
               <Route path="leads" element={<Leads />} />
               <Route path="prospeccao" element={<Prospeccao />} />
               <Route path="vendas" element={<Vendas />} />
+              <Route path="agenda" element={<Agenda />} />
+              <Route path="clientes" element={<Clientes />} />
+              <Route path="proposta/:id" element={<Proposta />} />
               <Route path="equipe" element={eu.data.gere ? <Equipe /> : <Navigate to={`/equipe/${eu.data.id}`} replace />} />
               <Route path="equipe/:id" element={<Perfil />} />
               <Route path="ranking" element={<Ranking />} />
@@ -113,6 +120,7 @@ function Casca() {
           </Segura>
         </main>
         <Vivo />
+        <Suspense fallback={null}><Retorno /></Suspense>
         <Peg key={`peg ${eu.data.id}`} />
         <Video key={eu.data.id} />
         <Busca aberta={busca} aoFechar={() => setBusca(false)} />

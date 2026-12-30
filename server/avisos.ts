@@ -4,6 +4,7 @@ import { abaixoDe } from '../shared/hierarquia.ts'
 import { plural, primeiroNome } from '../shared/numeros.ts'
 import { inserir, atualizar, lista, numero, rodar, todos, transacao, um } from './bd.ts'
 import { type Ctx, montar } from './sessao.ts'
+import { lembrarReunioes } from './reunioes.ts'
 import * as v from './validar.ts'
 import { Falha, achar } from './validar.ts'
 import { type Recado, contar } from './vivo.ts'
@@ -36,6 +37,7 @@ const dizerPublico = (a: Aviso): string => {
 
 /** Solta o que venceu. Se o servidor ficou desligado, sai uma vez só, não uma por dia perdido. */
 export function soltarAvisos(ref = agora()): number {
+  transacao(() => lembrarReunioes(ref))
   const vencidos = todos<Aviso>(`${SQL} where a.situacao = 'agendado' and a.proxima_em <= ?`, ref)
   for (const a of vencidos) {
     const ctx = montar(a.autor_id)

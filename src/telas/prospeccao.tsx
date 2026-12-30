@@ -10,6 +10,8 @@ import { Barras } from '../kit/graficos.tsx'
 import { Abas, Abertura, Bloco, Campo, EscolhaPessoa, Numero, Opcoes, Pena, Pronto, Rosto, Vazio, useParam } from '../kit/pecas.tsx'
 import { Icone, type NomeIcone, iconeDoRamo } from '../marca/icone.tsx'
 import { Ficha } from './ficha.tsx'
+import { jaRegistrou, saiu } from '../kit/retorno.ts'
+import { BotaoReuniao } from './agenda.tsx'
 import { Historia } from './historia.tsx'
 import { Etapa, NovoNegocio, ParaQuem } from './leads.tsx'
 
@@ -102,7 +104,7 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
   const [texto, setTexto] = useState('')
   const [volta, setVolta] = useState(somarUteis(hoje(), 2))
   const fone = lerFone(l.telefone)
-  const fazer = useFazer('lead.contato', () => aoFim(r === 'interessado'))
+  const fazer = useFazer('lead.contato', () => { jaRegistrou('lead', l.id); aoFim(r === 'interessado') })
   const registrar = (x: Resultado) => fazer.rodar({ id: l.id, canal, resultado: x, texto, ...((x === 'conversou' || x === 'interessado') && { voltar_em: volta }) })
   const escolher = (x: Resultado) => {
     if (fazer.indo) return
@@ -143,7 +145,7 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
       <Opcoes larga rotulo="Canal" valor={canal} aoMudar={setCanal} opcoes={CANAIS_ICONE} />
       <textarea className="entrada fala" aria-label="O que dizer" value={fala} onChange={(e) => setFala(e.target.value)} />
       <div className="acoes">
-        {rota ? <a className="botao principal alto" href={rota} target={canal === 'whatsapp' ? '_blank' : undefined} rel="noreferrer"><Icone nome={CANAL_ICONE[canal]} t={24} />{CANAIS.find((c) => c.id === canal)!.verbo}</a> : <button type="button" className="botao alto" disabled>{canal === 'email' ? 'Sem e-mail' : 'Sem telefone'}</button>}
+        {rota ? <a className="botao principal alto" href={rota} onClick={() => saiu({ tipo: 'lead', id: l.id, lead: l.id, empresa: l.empresa, canal })} target={canal === 'whatsapp' ? '_blank' : undefined} rel="noreferrer"><Icone nome={CANAL_ICONE[canal]} t={24} />{CANAIS.find((c) => c.id === canal)!.verbo}</a> : <button type="button" className="botao alto" disabled>{canal === 'email' ? 'Sem e-mail' : 'Sem telefone'}</button>}
         <button type="button" className="botao alto" onClick={() => navigator.clipboard.writeText(fala).then(() => dizer('Texto copiado'), () => dizer('O navegador não deixou copiar', { mal: true }))}><Icone nome="copiar" t={20} />Copiar texto</button>
       </div>
       <div className="contato-fim">
@@ -182,6 +184,7 @@ function Ao_lado({ l }: { l: L }) {
   return (
     <aside className="fila-historia">
       <Etapa etapa={l.etapa} />
+      <div style={{ marginBottom: 22 }}><BotaoReuniao lead={l} proxima={q.data?.id === l.id ? q.data.reuniao : null} /></div>
       {l.nota && <p className="fila-nota">{l.nota}</p>}
       {q.data?.id === l.id && <Historia l={q.data.historia.slice(0, 8)} />}
     </aside>

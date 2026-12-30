@@ -1,10 +1,12 @@
 import { DIAS_PARADO, ETAPAS_NEGOCIO, etapaNegocio, type EtapaNegocio } from '../shared/comercial.ts'
-import { type Data, type Periodo, PERIODOS, diaUtil, fimDoMes, hoje, inicioDoMes, intervalo, listaDias, somar, uteis } from '../shared/datas.ts'
+import { type Data, type Periodo, PERIODOS, diaUtil, fimDoMes, hoje, hora, inicioDoMes, intervalo, listaDias, somar, uteis } from '../shared/datas.ts'
 import { ritmo } from '../shared/jogo.ts'
 import { plural, reaisCurto } from '../shared/numeros.ts'
 import { lista, numero, todos } from './bd.ts'
 import { contas, metaDe, somarContas } from './jogo.ts'
 import { visiveis } from './leads.ts'
+import { paraVoltar } from './clientes.ts'
+import { reunioesDeHoje, semDesfecho } from './reunioes.ts'
 import type { Ctx } from './sessao.ts'
 import * as v from './validar.ts'
 
@@ -63,10 +65,16 @@ export const consultas = {
     const semana = todos<{ n: number; total: number }>(`select count(*) as n, coalesce(sum(valor),0) as total from negocios where situacao = 'aberto' and etapa = 'fechamento' and dono_id in (${em}) and previsao between ? and ?`, base, somar(base, 7))[0]
     const parados = todos<{ n: number; total: number }>(`select count(*) as n, coalesce(sum(valor),0) as total from negocios where situacao = 'aberto' and dono_id in (${em}) and mexido_em < ?`, somar(base, -DIAS_PARADO))[0]
     const atrasados = fila('l.proximo_em < ?')
+    const reunioes = reunioesDeHoje(ctx, a.pessoa ?? null)
+    const abertas = semDesfecho(ctx, a.pessoa ?? null).length
+    por('reunioes', reunioes.length, plural(reunioes.length, 'reunião hoje', 'reuniões hoje'), reunioes[0] ? `${reunioes[0].empresa} às ${hora(reunioes[0].em)}` : '', `/agenda${q}`, 'Preparar')
+    por('desfecho', abertas, plural(abertas, 'reunião sem resultado', 'reuniões sem resultado'), 'Diga como terminou', `/agenda${q}`, 'Registrar', true)
     por('fila', fila('l.proximo_em <= ?'), plural(fila('l.proximo_em <= ?'), 'lead para falar hoje', 'leads para falar hoje'), atrasados ? `${plural(atrasados, 'estava combinado', 'estavam combinados')} para antes` : 'Todos em dia', `/prospeccao${q}`, 'Prospectar', atrasados > 0)
     por('fechar', semana.n, `${plural(semana.n, 'negócio fecha', 'negócios fecham')} em 7 dias`, `${reaisCurto(semana.total)} em Fechamento`, `/vendas${q}`, 'Ver')
     por('parados', parados.n, `${plural(parados.n, 'negócio parado', 'negócios parados')}`, `${reaisCurto(parados.total)} há mais de ${DIAS_PARADO} dias sem conversa`, `/vendas${q}`, 'Retomar', true)
     por('vencidos', vencidos.n, `${plural(vencidos.n, 'previsão vencida', 'previsões vencidas')}`, `${reaisCurto(vencidos.total)} para remarcar`, `/vendas${q}`, 'Remarcar', true)
+    const voltar = paraVoltar(ctx, a.pessoa ?? null)
+    por('voltar', voltar, plural(voltar, 'cliente para procurar', 'clientes para procurar'), 'Já compraram e podem comprar de novo', `/clientes${q}`, 'Ver')
     if (ctx.eu.distribui_leads && !a.pessoa) {
       const n = numero('select count(*) from leads where dono_id is null')
       por('semdono', n, plural(n, 'lead sem dono', 'leads sem dono'), 'Ninguém está procurando essas empresas', '/leads?dono=sem', 'Distribuir')

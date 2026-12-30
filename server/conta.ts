@@ -3,8 +3,12 @@ import { emArvore } from '../shared/hierarquia.ts'
 import { nivelDe, sequencia } from '../shared/jogo.ts'
 import { semAcento } from '../shared/numeros.ts'
 import { atualizar, lista, numero, rodar, todos, um } from './bd.ts'
+import { ajuste } from './ajustes.ts'
 import { naoLidos } from './avisos.ts'
 import { pontosDe, porDia } from './jogo.ts'
+import { temMarca } from './planos.ts'
+import { paraVoltar } from './clientes.ts'
+import { reunioesDeHoje } from './reunioes.ts'
 import { cadencia, visiveis } from './leads.ts'
 import { type Ctx, confere, guardarSenha } from './sessao.ts'
 import * as v from './validar.ts'
@@ -23,6 +27,8 @@ export const consultas = {
       equipe: emArvore(gente).map((p) => ({ id: p.id, nome: p.nome, cargo: p.cargo, prof: p.nivel, ponta: p.alcance === 'proprio' })),
       avisos: naoLidos(eu.id),
       fila: numero("select count(*) from leads where dono_id = ? and etapa in ('novo','contato','qualificado') and proximo_em <= ?", eu.id, hoje()),
+      reunioes: reunioesDeHoje(ctx, eu.id).length,
+      voltar: paraVoltar(ctx, eu.id),
       jogo: { ...nivelDe(pontos), pontos, sequencia: sequencia(pd, eu.meta_dia, hoje()).atual, hoje: pd.get(hoje()) ?? 0 },
     }
   },
@@ -40,6 +46,9 @@ export const consultas = {
   empresa: (ctx: Ctx) => ({
     nome: um<{ nome: string }>('select nome from empresa')!.nome,
     muda: ctx.eu.nivel === 1,
+    marca: ajuste('marca'),
+    pro: temMarca(),
+    comissao: ctx.eu.nivel === 1 ? ajuste('comissao') : null,
     cadencia: cadencia(),
     contagem: { pessoas: numero('select count(*) from pessoas where ativo = 1'), leads: numero('select count(*) from leads'), negocios: numero('select count(*) from negocios') },
     historico: ctx.eu.alcance === 'empresa' ? todos<{ id: number; em: string; texto: string; quem: string | null }>('select h.id, h.em, h.texto, p.nome as quem from historico h left join pessoas p on p.id = h.pessoa_id order by h.id desc limit 40') : [],

@@ -1,8 +1,9 @@
-import { type Data, PERIODOS, hoje, inicioDaSemana, inicioDoMes, fimDoMes, intervalo, listaDias, somar, uteis, agora, diaUtil } from '../shared/datas.ts'
+import { type Data, PERIODOS, hoje, inicioDaSemana, inicioDoMes, fimDoMes, intervalo, listaDias, somar, somarMeses, uteis, agora, diaUtil } from '../shared/datas.ts'
 import { ALCANCES, abaixoDe, podeResponderA } from '../shared/hierarquia.ts'
 import { METRICAS, PONTOS_RECONHECIMENTO, nivelDe, ritmo, sequencia } from '../shared/jogo.ts'
 import { plural, primeiroNome } from '../shared/numeros.ts'
 import { atualizar, inserir, lista, numero, rodar, todos, um } from './bd.ts'
+import { comissaoDe, pctDe, temComissao } from './comissao.ts'
 import { type Conta, conquistas, contas, meses, metaDe, missoesDe, pontosDe, porDia, registrar, somarContas } from './jogo.ts'
 import { type Ctx, type Pessoa, SQL_PESSOA, guardarSenha, senhaProvisoria } from './sessao.ts'
 import * as v from './validar.ts'
@@ -104,6 +105,7 @@ export const consultas = {
       missoes: missoesDe(p.id),
       hojeFeitos: pd.get(base) ?? 0,
       mes: { conta: contas([p.id], mes, base).get(p.id)!, equipe: daEquipe, meta, ritmo: ritmo(daEquipe.vendido, meta, uteis(mes, base), uteis(mes, fimDoMes(base))) },
+      comissao: temComissao() ? { mes: comissaoDe(ids, mes), antes: comissaoDe(ids, somarMeses(mes, -1), mes), pct: pctDe(p.id) } : null,
       meses: meses(ids, 6),
       calor: { inicio, dias: listaDias(inicio, base).filter(diaUtil).map((d) => ({ dia: d, n: pd.get(d) ?? 0 })) },
       time: todos<{ id: number; nome: string; cargo: string }>(`select p.id, p.nome, c.nome as cargo from pessoas p join cargos c on c.id = p.cargo_id where p.gestor_id = ? and p.ativo = 1 order by c.nivel, p.nome`, p.id),

@@ -1,4 +1,6 @@
 import * as avisos from './avisos.ts'
+import * as clientes from './clientes.ts'
+import * as comissao from './comissao.ts'
 import * as casa from './casa.ts'
 import * as conta from './conta.ts'
 import * as equipe from './equipe.ts'
@@ -7,10 +9,12 @@ import * as leads from './leads.ts'
 import * as painel from './painel.ts'
 import * as peg from './peg.ts'
 import * as planos from './planos.ts'
+import * as propostas from './propostas.ts'
+import * as reunioes from './reunioes.ts'
 import * as vendas from './vendas.ts'
 
-export const consultas = { ...conta.consultas, ...painel.consultas, ...leads.consultas, ...vendas.consultas, ...equipe.consultas, ...avisos.consultas, ...peg.consultas, ...planos.consultas }
-export const acoes = { ...conta.acoes, ...leads.acoes, ...vendas.acoes, ...equipe.acoes, ...avisos.acoes, ...empresas.acoes, ...peg.acoes, ...planos.acoes }
+export const consultas = { ...conta.consultas, ...painel.consultas, ...leads.consultas, ...vendas.consultas, ...equipe.consultas, ...avisos.consultas, ...peg.consultas, ...planos.consultas, ...clientes.consultas, ...reunioes.consultas, ...propostas.consultas }
+export const acoes = { ...conta.acoes, ...leads.acoes, ...vendas.acoes, ...equipe.acoes, ...avisos.acoes, ...empresas.acoes, ...peg.acoes, ...planos.acoes, ...clientes.acoes, ...comissao.acoes, ...reunioes.acoes, ...propostas.acoes }
 export const fora = { ...empresas.fora, ...peg.fora, ...casa.fora }
 export type Consultas = typeof consultas
 export type Acoes = typeof acoes

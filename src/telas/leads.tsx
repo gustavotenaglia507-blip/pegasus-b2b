@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Lead } from '../../server/leads.ts'
-import { type EtapaLead, UFS, nomeEtapaLead } from '../../shared/comercial.ts'
+import { type Canal, type EtapaLead, UFS, nomeEtapaLead } from '../../shared/comercial.ts'
 import { diaFalado, hoje, proximoUtil, somar } from '../../shared/datas.ts'
 import { cnpjBonito, ehCelular, inteiro, lerFone, nomeCurto, plural, reaisCurto } from '../../shared/numeros.ts'
 import { type Resposta, buscarFora, pedir, useFazer, useVer } from '../kit/api.ts'
@@ -10,6 +10,8 @@ import { useEu } from '../kit/eu.tsx'
 import { Abertura, Caixa, Campo, Dinheiro, EscolhaPessoa, Gaveta, Numero, Pronto, Rosto, SelecaoPessoa, Vazio, abrirLinha, useParam } from '../kit/pecas.tsx'
 import { baixarCsv, colunas, lerArquivo, lerCsv } from '../kit/planilha.ts'
 import { Icone, iconeDoRamo } from '../marca/icone.tsx'
+import { type Saida, saiu } from '../kit/retorno.ts'
+import { BotaoReuniao } from './agenda.tsx'
 import { Historia } from './historia.tsx'
 
 export function Etapa({ etapa }: { etapa: EtapaLead }) {
@@ -300,7 +302,8 @@ export function LeadAberto({ id, aoFechar }: { id: number | null; aoFechar: () =
         <>
           <section>
             <div className="acoes" style={{ marginBottom: 18 }}><Etapa etapa={l.etapa} />{l.motivo && <span className="apoio">{l.motivo}</span>}</div>
-            <Contatos l={l} />
+            <Contatos l={l} de={l.etapa === 'negocio' ? (() => { const n = l.negocios.find((x) => x.situacao === 'aberto'); return n && { tipo: 'negocio' as const, id: n.id, lead: l.id, empresa: l.empresa } })() : l.etapa === 'descartado' ? undefined : { tipo: 'lead', id: l.id, lead: l.id, empresa: l.empresa }} />
+            {l.etapa !== 'descartado' && <div style={{ marginTop: 14 }}><BotaoReuniao lead={l} proxima={l.reuniao} /></div>}
             <dl className="fatos" style={{ marginTop: 18 }}>
               <div><dt>Contato</dt><dd>{[l.contato, l.contato_cargo].filter(Boolean).join(', ') || 'Não informado'}</dd></div>
               <div><dt>Próximo contato</dt><dd className={l.proximo_em && l.proximo_em < hoje() ? 'ruim' : ''}>{l.proximo_em ? <span className="maiuscula">{diaFalado(l.proximo_em)}</span> : 'Nenhum marcado'}</dd></div>
@@ -335,15 +338,16 @@ export function LeadAberto({ id, aoFechar }: { id: number | null; aoFechar: () =
   )
 }
 /** Os caminhos para falar com a empresa. Nada é enviado sozinho. */
-export function Contatos({ l }: { l: Pick<Lead, 'telefone' | 'email' | 'site'> }) {
+export function Contatos({ l, de }: { l: Pick<Lead, 'telefone' | 'email' | 'site'>; de?: Omit<Saida, 'em' | 'canal'> }) {
+  const sair = (canal: Canal) => () => { if (de) saiu({ ...de, canal }) }
   const f = lerFone(l.telefone)
   const site = l.site && (/^https?:\/\//.test(l.site) ? l.site : `https://${l.site}`)
   if (!f && !l.email && !site) return <p className="apoio">Sem telefone nem e-mail. Edite para completar.</p>
   return (
     <div className="acoes">
-      {f && <a className="botao" href={`tel:+55${f}`}><Icone nome="ligacao" t={18} />{l.telefone}</a>}
-      {f && ehCelular(f) && <a className="botao" href={`https://wa.me/55${f}`} target="_blank" rel="noreferrer"><Icone nome="whatsapp" t={18} />WhatsApp</a>}
-      {l.email && <a className="botao" href={`mailto:${l.email}`}><Icone nome="email" t={18} />E-mail</a>}
+      {f && <a className="botao" href={`tel:+55${f}`} onClick={sair('ligacao')}><Icone nome="ligacao" t={18} />{l.telefone}</a>}
+      {f && ehCelular(f) && <a className="botao" href={`https://wa.me/55${f}`} target="_blank" rel="noreferrer" onClick={sair('whatsapp')}><Icone nome="whatsapp" t={18} />WhatsApp</a>}
+      {l.email && <a className="botao" href={`mailto:${l.email}`} onClick={sair('email')}><Icone nome="email" t={18} />E-mail</a>}
       {site && <a className="botao" href={site} target="_blank" rel="noreferrer"><Icone nome="site" t={18} />Site</a>}
     </div>
   )

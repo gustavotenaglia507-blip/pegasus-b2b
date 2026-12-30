@@ -9,7 +9,7 @@ import { Icone, type NomeIcone } from '../marca/icone.tsx'
 import { verVideo } from './video.tsx'
 
 type Item = { rota: string; nome: string; icone: NomeIcone; setor?: Setor; n?: number }
-export const setorDaRota = (p: string): Setor | undefined => (/^\/(leads|prospeccao|vendas)/.test(p) ? 'vendas' : /^\/(equipe|ranking|hierarquia)/.test(p) ? 'rh' : undefined)
+export const setorDaRota = (p: string): Setor | undefined => (/^\/(leads|prospeccao|vendas|agenda|clientes|proposta)/.test(p) ? 'vendas' : /^\/(equipe|ranking|hierarquia)/.test(p) ? 'rh' : undefined)
 
 export function Lado({ aoBuscar }: { aoBuscar: () => void }) {
   const eu = useEu()
@@ -31,6 +31,8 @@ export function Lado({ aoBuscar }: { aoBuscar: () => void }) {
     { rota: '/leads', nome: 'Banco de leads', icone: 'leads', setor: 'vendas' },
     { rota: '/prospeccao', nome: 'Prospecção', icone: 'prospeccao', setor: 'vendas', n: eu.fila },
     { rota: '/vendas', nome: 'Campo de vendas', icone: 'vendas', setor: 'vendas' },
+    { rota: '/agenda', nome: 'Agenda', icone: 'reuniao', setor: 'vendas', n: eu.reunioes },
+    { rota: '/clientes', nome: 'Clientes', icone: 'qualificado', setor: 'vendas', n: eu.voltar },
     eu.gere ? { rota: '/equipe', nome: 'Equipe', icone: 'equipe', setor: 'rh' } : { rota: `/equipe/${eu.id}`, nome: 'Seu perfil', icone: 'perfil', setor: 'rh' },
     { rota: '/ranking', nome: 'Ranking', icone: 'ranking', setor: 'rh' },
     { rota: '/hierarquia', nome: 'Hierarquia', icone: 'hierarquia', setor: 'rh' },
@@ -80,7 +82,7 @@ export function Lado({ aoBuscar }: { aoBuscar: () => void }) {
           <ul className="penas">
             {telas.map((x, i) => (
               <li key={x.rota} data-setor={x.setor}>
-                <NavLink to={x.rota} end={x.rota === '/'} style={{ '--recuo': `${recuo(i)}px`, '--ombro': `${ombro(i)}px` } as CSSProperties}>
+                <NavLink to={x.rota} end={x.rota === '/'} style={{ '--recuo': `${recuo((i * 7) / (telas.length - 1))}px`, '--ombro': `${ombro(i)}px` } as CSSProperties}>
                   <Icone nome={x.icone} t={20} />
                   {x.nome}
                   {!!x.n && <strong>{x.n}</strong>}

@@ -44,7 +44,50 @@ create table if not exists peg_gastos (
   n integer not null,
   em text not null
 );
-create index if not exists peg_gastos_em on peg_gastos(em)`)
+create index if not exists peg_gastos_em on peg_gastos(em);
+create table if not exists ajustes (chave text primary key, valor text not null);
+create table if not exists comissoes (negocio_id integer primary key references negocios(id) on delete cascade, pct integer not null);
+create table if not exists reunioes (
+  id integer primary key,
+  lead_id integer not null references leads(id) on delete cascade,
+  negocio_id integer references negocios(id) on delete set null,
+  em text not null,
+  duracao integer not null default 30,
+  local text not null default '',
+  pauta text not null default '',
+  situacao text not null default 'marcada' check (situacao in ('marcada','feita','faltou','cancelada')),
+  lembrada integer not null default 0,
+  criada_em text not null
+);
+create index if not exists reunioes_em on reunioes(situacao, em);
+create index if not exists reunioes_lead on reunioes(lead_id);
+-- quando voltar a falar com quem já comprou
+create table if not exists voltas (
+  id integer primary key,
+  lead_id integer not null references leads(id) on delete cascade,
+  negocio_id integer not null references negocios(id) on delete cascade,
+  motivo text not null,
+  em text not null,
+  nota text not null default '',
+  feito_em text,
+  criada_em text not null
+);
+create index if not exists voltas_em on voltas(feito_em, em);
+create index if not exists voltas_lead on voltas(lead_id);
+create table if not exists propostas (
+  id integer primary key,
+  negocio_id integer not null references negocios(id) on delete cascade,
+  autor_id integer not null references pessoas(id),
+  itens text not null,
+  desconto integer not null default 0,
+  validade text not null,
+  condicoes text not null default '',
+  observacoes text not null default '',
+  situacao text not null default 'rascunho' check (situacao in ('rascunho','enviada')),
+  enviada_em text,
+  criada_em text not null
+);
+create index if not exists propostas_negocio on propostas(negocio_id)`)
   return { nome, arquivo, bd, prontas: new Map(), dentro: false }
 }
 const local = new AsyncLocalStorage<Banco>()
@@ -111,6 +154,6 @@ export function copiar(nome: string) {
 export function esvaziar() {
   const { bd } = banco()
   bd.exec('pragma foreign_keys = off')
-  for (const t of ['peg_gastos', 'uso', 'peg_falas', 'peg_conversas', 'entregas', 'avisos', 'conquistas', 'missoes', 'atividades', 'negocios', 'leads', 'sessoes', 'historico', 'pessoas', 'cargos', 'empresa']) bd.exec(`delete from ${t}`)
+  for (const t of ['ajustes', 'comissoes', 'reunioes', 'voltas', 'propostas', 'peg_gastos', 'uso', 'peg_falas', 'peg_conversas', 'entregas', 'avisos', 'conquistas', 'missoes', 'atividades', 'negocios', 'leads', 'sessoes', 'historico', 'pessoas', 'cargos', 'empresa']) bd.exec(`delete from ${t}`)
   bd.exec('pragma foreign_keys = on')
 }
