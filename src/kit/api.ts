@@ -15,7 +15,7 @@ export async function pedir<T>(caminho: string, corpo?: unknown): Promise<T> {
   try {
     r = await fetch(`/api/${caminho}`, corpo === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json', 'x-aba': aba }, body: JSON.stringify(corpo) })
   } catch {
-    throw new Erro('O servidor do Pegasus não respondeu. Veja se a janela dele está aberta', 0)
+    throw new Erro('O Pegasus não respondeu. Confira a conexão e tente de novo', 0)
   }
   const x = await r.json().catch(() => ({}))
   if (!r.ok) {

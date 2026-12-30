@@ -191,8 +191,8 @@
     outline-offset: 2px;
   }
   ::selection {
-    background: var(--pigmento);
-    color: var(--chao);
+    background: var(--latao);
+    color: var(--tinta);
   }
   ::placeholder {
     color: var(--texto3);

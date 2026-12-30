@@ -87,6 +87,17 @@ function donos(ctx: Ctx, para: unknown): (number | null)[] {
   return [id]
 }
 
+/** Põe o 9 nos celulares guardados antes dessa regra existir. Rodar de novo não muda nada. */
+export function completarCelulares() {
+  let n = 0
+  for (const l of todos<{ id: number; telefone: string; telefone2: string }>("select id, telefone, telefone2 from leads where telefone <> '' or telefone2 <> ''")) {
+    const novo = (t: string) => (t && t.replace(/\D/g, '').replace(/^55(?=\d{10}$)/, '').length === 10 && ehCelular(t) ? foneBonito(t) : t)
+    const m = { telefone: novo(l.telefone), telefone2: novo(l.telefone2) }
+    if (m.telefone !== l.telefone || m.telefone2 !== l.telefone2) atualizar('leads', l.id, m), n++
+  }
+  return n
+}
+
 type Entrada = Partial<Record<'empresa' | 'cnpj' | 'segmento' | 'porte' | 'cidade' | 'uf' | 'endereco' | 'telefone' | 'telefone2' | 'email' | 'site' | 'contato' | 'contato_cargo' | 'nota', string | null>>
 function campos(e: Entrada) {
   const uf = v.livre(e.uf, 2).toUpperCase()

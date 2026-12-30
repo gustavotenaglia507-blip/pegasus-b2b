@@ -5,7 +5,7 @@ import { Campo } from '../kit/pecas.tsx'
 import { Assinatura } from '../marca/asa.tsx'
 import { Icone, type NomeIcone } from '../marca/icone.tsx'
 
-type Porta = { empresa: string; exemplo: boolean; perfis: { id: number; nome: string; cargo: string; alcance: string }[] }
+type Porta = { web?: boolean; empresa: string; exemplo: boolean; perfis: { id: number; nome: string; cargo: string; alcance: string }[] }
 const ENXERGA: Record<string, string> = { empresa: 'vê a empresa inteira', equipe: 'vê a própria equipe', proprio: 'vê os próprios dados' }
 const DESENHO: Record<string, NomeIcone> = { empresa: 'empresa', equipe: 'equipe', proprio: 'perfil' }
 const COR = ['var(--prata)', 'oklch(0.86 0.008 262)', 'var(--cobre)', 'var(--aco)', 'var(--n2)']
@@ -17,7 +17,7 @@ const pena = (i: number) => {
 
 export function Porta() {
   const { data } = useQuery({ queryKey: ['porta'], queryFn: () => pedir<Porta>('porta') })
-  const [novo, setNovo] = useState(false)
+  const [novo, setNovo] = useState(() => new URLSearchParams(location.search).has('criar'))
   const [erro, setErro] = useState('')
   const [indo, setIndo] = useState(false)
   const mandar = async (caminho: string, corpo: object) => {
@@ -44,7 +44,7 @@ export function Porta() {
         {novo ? (
           <form onSubmit={enviar('comecar')} key="novo">
             <h1>Sua empresa</h1>
-            <p className="frase">Você entra como Direção. O exemplo sai do sistema e fica uma cópia guardada.</p>
+            <p className="frase">{data?.web ? 'Grátis e sem cartão. Você entra como Direção e convida a equipe depois.' : 'Você entra como Direção. O exemplo sai do sistema e fica uma cópia guardada.'}</p>
             <Campo nome="Nome da empresa">
               <input className="entrada" name="empresa" required autoFocus maxLength={80} />
             </Campo>
@@ -63,13 +63,13 @@ export function Porta() {
               <Icone nome="seta" t={20} />
             </button>
             <button type="button" className="botao limpo" onClick={() => setNovo(false)}>
-              Voltar
+              {data?.web ? 'Já tenho conta' : 'Voltar'}
             </button>
           </form>
         ) : (
           <form onSubmit={enviar('entrar')} key="entrar">
             <h1>Entrar</h1>
-            <p className="frase">{data && !data.exemplo ? data.empresa : 'Use o e-mail cadastrado pelo seu gestor.'}</p>
+            <p className="frase">{data?.empresa && !data.exemplo ? data.empresa : 'Use o e-mail cadastrado pelo seu gestor.'}</p>
             <Campo nome="E-mail">
               <input className="entrada" name="email" type="email" required autoComplete="username" />
             </Campo>
@@ -81,6 +81,7 @@ export function Porta() {
               Entrar
               <Icone nome="seta" t={20} />
             </button>
+            {data?.web && <button type="button" className="botao limpo" onClick={() => setNovo(true)}>Criar conta grátis</button>}
           </form>
         )}
         <p className="q">{data?.exemplo ? 'Os dados de exemplo são fictícios.' : 'Esqueceu a senha? Seu gestor cria uma provisória em Hierarquia.'}</p>

@@ -72,6 +72,10 @@ export const D = {
   contabilidade: [`${R(2, 0, 20, 24)}${R(5.300, 3.200, 13.400, 5)}${[5.300, 10.400, 15.500].map((x) => R(x, 11, 3.200, 3.200) + R(x, 16.600, 3.200, 3.200)).join('')}`],
   software: [P('8.500 3 8.500 8.200 4.700 12 8.500 15.800 8.500 21 0 12.500 0 11.500'), P('15.500 3 15.500 8.200 19.300 12 15.500 15.800 15.500 21 24 12.500 24 11.500'), P('12.300 6 14.800 6 11.700 18 9.200 18')],
   livraria: ['M0 2.500C4.500 .3 9 .8 11.200 3v20C9 20.800 4.500 20.300 0 22.500z', 'M24 2.500C19.500 .3 15 .8 12.800 3v20c2.200-2.200 6.700-2.700 11.200-.5z'],
+  padaria: [`M6.500 3h11A6 5.500 0 0 1 21 13v9.500H3V13A6 5.500 0 0 1 6.500 3z${P('7 10 9.200 8.500 11 13 8.800 14.500')}${P('13 10 15.200 8.500 17 13 14.800 14.500')}`],
+  beleza: [`${C(4.800, 19, 4.800)}${C(4.800, 19, 1.900)}`, `${C(19.200, 19, 4.800)}${C(19.200, 19, 1.900)}`, P('17 0 20.500 0 9.800 17.200 6.600 14.800'), P('3.500 0 7 0 11.600 7.600 9.800 10.300'), P('13.200 10.200 17.400 14.800 14.200 17.200 11.400 12.900')],
+  hotel: [R(0, 3, 3.200, 18), R(20.800, 11, 3.200, 10), R(3.200, 14, 17.600, 4), C(7.200, 9.800, 2.900), 'M11.200 7H20a4 4 0 0 1 4 4v2H11.200z'],
+  imobiliaria: [`${P('12 0 24 10.500 21 10.500 21 24 3 24 3 10.500 0 10.500')}${C(12, 11.500, 2.800)}${R(10.900, 14.500, 2.200, 6.500)}${R(13.100, 17, 2.400, 2)}`],
   loja: [P('3 0 21 0 24 7.500 0 7.500'), 'M0 9h5.500a2.750 3 0 0 1-5.500 0zM6.200 9h5.500a2.750 3 0 0 1-5.500 0zM12.300 9h5.500a2.750 3 0 0 1-5.500 0zM18.500 9H24a2.750 3 0 0 1-5.500 0z', `${R(2, 14, 20, 10)}${R(12.500, 16.500, 6, 7.500)}${R(5, 16.500, 5, 4)}`],
   // jogo e números
   sequencia: ['M13 0c1 5 9 8 9 15.500A10 8.500 0 0 1 2 15.500c0-4 2.200-6.500 4.300-8.500 0 3 1 4.300 2.700 5C8.500 7 10 3 13 0z'],
@@ -125,7 +129,8 @@ export function Icone({ nome, t = 20, cheio, monta, className = '' }: { nome: No
 
 const RAMOS: [RegExp, NomeIcone][] = [
   [/dent|odont/, 'odonto'], [/pet|veterin|animal/, 'pet'], [/farm|drog|medicament/, 'farmacia'], [/autope|oficina|auto center|veicul|mecanic|moto/, 'autopecas'],
-  [/constru|materia|tinta|ferrag|imobil/, 'construcao'], [/restaur|lanch|bar |pizz|churrasc|cafe|padar|confeit/, 'restaurante'], [/roupa|moda|vestu|calcad|boutique/, 'roupas'],
+  [/padar|panific|confeit/, 'padaria'], [/salao|saloes|beleza|cabel|barbe|estetic|manicur/, 'beleza'], [/hotel|hoteis|pousad|hosped/, 'hotel'], [/imobil|corretagem (na|no)/, 'imobiliaria'],
+  [/constru|materia|tinta|ferrag/, 'construcao'], [/restaur|lanch|bar |pizz|churrasc|cafe/, 'restaurante'], [/roupa|moda|vestu|calcad|boutique/, 'roupas'],
   [/super|mercad|minimerc|hortifr|acougue/, 'mercado'], [/atacad|distrib/, 'atacado'], [/transport|logist|frete/, 'transporte'], [/clinic|medic|saude|hospital|fisio|laborat/, 'clinica'],
   [/academ|fitness|esport/, 'academia'], [/contab|contad|escritor/, 'contabilidade'], [/softw|tecnolog|inform|desenvolv/, 'software'], [/livr|papel|escola|ensino|curso/, 'livraria'],
 ]

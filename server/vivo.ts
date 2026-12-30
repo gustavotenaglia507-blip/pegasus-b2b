@@ -1,16 +1,19 @@
 /** Um fio aberto com cada tela: conta que algo mudou, sem mandar o dado. Cada tela busca o que pode ver. */
+import { type Banco, banco } from './bd.ts'
 export type Recado =
   | { tipo: 'mudou'; aba?: string }
   | { tipo: 'aviso'; entrega: number; titulo: string; texto: string; autor: string; confirma: boolean }
   | { tipo: 'venda'; quem: string; empresa: string | null }
-type Fio = { pessoa: number; mandar: (r: Recado) => void }
+type Fio = { banco: Banco; pessoa: number; mandar: (r: Recado) => void }
 const fios = new Set<Fio>()
-export function conectar(f: Fio) {
+export function conectar(x: Omit<Fio, 'banco'>) {
+  const f: Fio = { ...x, banco: banco() }
   fios.add(f)
   return () => fios.delete(f)
 }
 export function contar(r: Recado, para?: readonly number[]) {
-  for (const f of fios) if (!para || para.includes(f.pessoa)) f.mandar(r)
+  const aqui = banco()
+  for (const f of fios) if (f.banco === aqui && (!para || para.includes(f.pessoa))) f.mandar(r)
 }
 /** Recados presos até a gravação dar certo. */
 let presos: [Recado, number[] | undefined][] = []

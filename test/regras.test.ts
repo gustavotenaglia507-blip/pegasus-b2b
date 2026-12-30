@@ -82,6 +82,8 @@ test('números: dinheiro, telefone e CNPJ', () => {
   assert.equal(reaisCurto(4_800_000), 'R$ 48 mil')
   assert.equal(lerFone('+55 (19) 90000-0714'), '19900000714')
   assert.equal(ehCelular('(19) 3200-0714'), false)
+  assert.equal(lerFone('(84) 9974-7640'), '84999747640')
+  assert.equal(ehCelular('8488910579'), true)
   assert.equal(lerCnpj('33.000.167/0001-01'), '33000167000101')
   assert.equal(lerCnpj('33.000.167/0001-02'), null)
 })

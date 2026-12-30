@@ -8,6 +8,8 @@ export const reais = (centavos: number) => reaisBR.format(centavos / 100).replac
 export function reaisCurto(centavos: number): string {
   const v = centavos / 100
   const a = Math.abs(v)
+  if (a >= 999_500_000_000) return `R$ ${umaCasa.format(v / 1_000_000_000_000)} tri`
+  if (a >= 999_500_000) return `R$ ${umaCasa.format(v / 1_000_000_000)} bi`
   if (a >= 999_500) return `R$ ${umaCasa.format(v / 1_000_000)} mi`
   if (a >= 9_950) return `R$ ${inteiroBR.format(v / 1000)} mil`
   if (a >= 1000) return `R$ ${umaCasa.format(v / 1000)} mil`
@@ -42,6 +44,8 @@ export const digitos = (t: string) => t.replace(/\D/g, '')
 export function lerFone(t: string): string {
   let n = digitos(t).replace(/^0+/, '')
   if (n.length > 11 && n.startsWith('55')) n = n.slice(2)
+  // celular de antes de 2016, com 8 números: hoje só completa com o 9 na frente
+  if (n.length === 10 && /[6-9]/.test(n[2])) n = `${n.slice(0, 2)}9${n.slice(2)}`
   return n.length === 10 || n.length === 11 ? n : ''
 }
 export const ehCelular = (t: string) => lerFone(t).length === 11 && lerFone(t)[2] === '9'

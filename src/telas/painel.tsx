@@ -104,7 +104,7 @@ function Voo({ d, children }: { d: D; children: React.ReactNode }) {
         </p>
         {children}
       </div>
-      <p className="voo-numero cartaz">{d.meta ? <Numero v={d.ritmo.parte} como={porcento} /> : <Numero v={d.vendido} como={(n) => reaisCurto(n).replace('R$ ', '')} />}</p>
+      <p className="voo-numero cartaz" style={{ '--letras': (d.meta ? porcento(d.ritmo.parte) : reaisCurto(d.vendido).replace('R$ ', '')).length } as CSSProperties}>{d.meta ? <Numero v={d.ritmo.parte} como={porcento} /> : <Numero v={d.vendido} como={(n) => reaisCurto(n).replace('R$ ', '')} />}</p>
       <div
         ref={ref} className="voo-monte" style={{ height: h }} role="img" tabIndex={0}
         aria-label={`Vendas somadas dia a dia: ${reais(agora)} de uma meta de ${reais(d.meta)}. Neste ritmo o período fecha em ${reais(fecha)}`}

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pegasus enterprises</title>
+<meta name="description" content="Sistema de vendas para empresas que vendem para outras empresas. Encontra clientes, organiza os contatos do dia e acompanha cada negócio até a venda.">
+<link rel="icon" href="/favicon.svg">
+<style>
+@font-face{font-family:Anek;src:url(/site/anek.woff2) format('woff2');font-weight:100 800;font-stretch:75% 125%;font-display:swap}
+:root{color-scheme:dark;--n0:#131519;--n1:#1c1f23;--n2:#282b30;--n3:#373b41;--prata:#f2f3f5;--txt:#c3c7cd;--aco:#86b6d9;--cobre:#da9e7e;--latao:#d0c381;--tinta:#131519;--pena:0 0 var(--b,28px) 0/0 0 100% 0}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:84px}
+body{margin:0;background:var(--n0);color:var(--prata);font:17px/1.55 Anek,system-ui,sans-serif;overflow-x:clip}
+img,svg{display:block;max-width:100%}
+h1,h2,h3,p,ul{margin:0}ul{padding:0;list-style:none}
+h1,h2,h3{font-weight:800;font-stretch:120%;line-height:1.03;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(36px,5vw,68px)}h2{font-size:clamp(32px,4vw,52px)}h3{font-size:24px;letter-spacing:-.02em}
+p{max-width:62ch;color:var(--txt)}
+a{color:inherit}
+.faixa{padding:clamp(56px,8vw,112px) max(5vw,20px,(100vw - 1240px)/2)}
+nav{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;align-items:center;gap:4px 28px;padding:12px max(5vw,20px,(100vw - 1240px)/2);background:var(--n0);border-bottom:1px solid var(--n2)}
+nav img{height:24px;width:auto}nav a:first-child{margin-right:auto}
+nav a{display:flex;align-items:center;min-height:44px;font-weight:600;text-decoration:none}nav a:not(:first-child):hover{color:var(--aco)}
+:focus-visible{outline:3px solid var(--latao);outline-offset:3px}
+.botao{display:inline-flex;align-items:center;min-height:52px;padding:0 34px 0 22px;font-weight:700;text-decoration:none;background:var(--n2);border-radius:var(--pena)}
+.botao:hover{background:var(--n3)}.botao.forte{background:var(--aco);color:var(--tinta)}.botao.forte:hover{background:var(--prata)}
+.abre{position:relative;padding-bottom:0;overflow:clip}
+.abre .texto{position:relative;display:grid;gap:24px;max-width:900px}
+.abre .texto p{font-size:20px}
+.acoes{display:flex;flex-wrap:wrap;gap:10px}
+.asa{position:absolute;right:-7vw;top:20px;width:min(56vw,820px);color:var(--n1)}
+.asa path{animation:entra .9s cubic-bezier(.2,.7,.2,1) backwards;animation-delay:calc(var(--i)*70ms)}
+@keyframes entra{from{transform:translateX(-40%);opacity:0}}
+.tela{border-radius:0 0 90px 0/0 0 70px 0;width:100%;height:auto;box-shadow:0 0 0 1px var(--n3)}
+.abre .tela{position:relative;margin-top:clamp(36px,5vw,64px);border-radius:0;box-shadow:0 -1px 0 1px var(--n3)}
+.nota{margin-top:14px;font-size:14px}
+.passo{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);align-items:center;gap:clamp(24px,5vw,72px)}
+.passo+.passo{margin-top:clamp(56px,8vw,104px)}
+.passo>div{display:grid;gap:18px}
+.passo:nth-child(even){grid-template-columns:minmax(0,8fr) minmax(0,5fr)}.passo:nth-child(even)>div{order:2}
+.passo li,.pronto li{padding:11px 0;border-top:1px solid var(--n3);color:var(--prata)}
+.passo .tela{aspect-ratio:1.26;object-fit:cover;object-position:100% 0}
+.passo img[src="/site/vendas.webp"]{aspect-ratio:1.293}
+#peg{background:var(--latao);color:var(--tinta)}
+#peg p,#peg li{color:var(--tinta)}
+.peg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,380px);gap:clamp(28px,6vw,96px);align-items:center}
+.peg>div{display:grid;gap:22px}
+.pegaso{width:clamp(130px,17vw,230px);height:auto;overflow:visible;margin-left:-10px}
+.pegaso path{transform-box:view-box;transform-origin:600px 860px}
+.pegaso .p{animation:plana 4.2s ease-in-out infinite}.pegaso .p:nth-of-type(2){animation-delay:.14s}.pegaso .p:nth-of-type(1){animation-delay:.28s}
+@keyframes plana{50%{transform:rotate(-6deg)}}
+.peg ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 32px}
+.peg li strong{display:block;font-size:20px;font-weight:800;font-stretch:110%}
+.peg img{width:100%;height:auto;aspect-ratio:600/925;object-fit:cover;object-position:0 0;border-radius:0 0 80px 0/0 0 60px 0}
+.topo{display:grid;gap:18px;margin-bottom:44px}
+.planos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.plano{display:grid;align-content:start;gap:22px;padding:30px 28px 44px;background:var(--n2);border-radius:0 0 90px 0/0 0 70px 0}
+.plano:nth-child(2){background:var(--aco);color:var(--tinta)}.plano:nth-child(3){background:var(--prata);color:var(--tinta)}
+.plano:nth-child(n+2) p,.plano:nth-child(n+2) span{color:var(--tinta)}
+.plano b{display:block;font-size:clamp(36px,4.2vw,58px);font-weight:800;font-stretch:120%;letter-spacing:-.04em;line-height:1}
+.plano span{color:var(--txt)}
+.sempre{margin-top:28px}
+.pronto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(28px,6vw,88px)}
+.pronto h3{margin-bottom:16px}.pronto h3+ul{border-bottom:1px solid var(--n3)}
+#situacao{background:var(--n1)}
+.fim{background:var(--cobre);color:var(--tinta)}.fim div{display:grid;gap:20px}.fim p{color:var(--tinta);font-size:20px}
+.fim .botao{justify-self:start;background:var(--tinta);color:var(--prata)}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 32px;padding:32px max(5vw,20px,(100vw - 1240px)/2);font-size:15px;color:var(--txt)}
+footer img{height:22px;width:auto}
+@media(max-width:820px){.passo,.passo:nth-child(even),.peg,.planos,.pronto{grid-template-columns:minmax(0,1fr)}.passo:nth-child(even)>div{order:0}.peg img{max-width:340px}}
+@media(max-width:560px){.peg ul{grid-template-columns:minmax(0,1fr)}nav{gap:0 20px}nav a:first-child{width:100%}nav{position:static}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<nav aria-label="Principal">
+  <a href="#inicio"><img src="/site/marca.svg" alt="Pegasus enterprises"></a>
+  <a href="#produto">Produto</a><a href="#peg">Peg</a><a href="#planos">Planos</a><a href="/?entrar">Entrar</a>
+</nav>
+
+<header class="faixa abre" id="inicio">
+  <svg class="asa" viewBox="0 0 27 24" fill="currentColor" aria-hidden="true"><path style="--i:0" d="M15 0H27A5.5 4 0 0 1 21.5 4H4.802A15 15 0 0 1 15 0Z"/><path style="--i:1" d="M3.82 5H23.8A5.5 4 0 0 1 18.3 9H1.252A15 15 0 0 1 3.82 5Z"/><path style="--i:2" d="M0.858 10H19.7A5.5 4 0 0 1 14.2 14H0.033A15 15 0 0 1 0.858 10Z"/><path style="--i:3" d="M0 15H14.7A5.5 4 0 0 1 9.2 19H0Z"/><path style="--i:4" d="M0 20H8.8A5.5 4 0 0 1 3.3 24H0Z"/></svg>
+  <div class="texto">
+    <h1>O sistema de vendas que começa achando o cliente</h1>
+    <p>Para quem vende para outras empresas. O Pegasus encontra as empresas, monta a fila de contatos do dia e acompanha cada negócio até a venda.</p>
+    <div class="acoes"><a class="botao forte" href="/?criar">Criar conta grátis</a><a class="botao" href="#produto">Ver o produto</a></div>
+  </div>
+  <img class="tela" src="/site/painel.webp" width="2160" height="1350" alt="Dashboard do Pegasus: 107% da meta do mês e a curva de vendas">
+</header>
+
+<main>
+<section class="faixa" id="produto">
+  <article class="passo">
+    <div>
+      <h2>Encontra empresas para procurar</h2>
+      <p>O vendedor escolhe o ramo e a cidade. O sistema traz empresas ativas a partir dos dados públicos da Receita Federal.</p>
+      <ul><li>18 ramos prontos, ou qualquer outro digitado</li><li>Ficha com sócios, porte, capital e endereço</li><li>Busca completa com e-mail e celular</li></ul>
+    </div>
+    <img class="tela" src="/site/busca.webp" width="2160" height="1350" loading="lazy" alt="Busca de empresas por ramo, estado e cidade">
+  </article>
+  <article class="passo">
+    <div>
+      <h2>Diz com quem falar hoje</h2>
+      <p>A fila mostra a próxima empresa, o canal e o que dizer. Depois de registrar o resultado, o próximo contato já fica marcado.</p>
+      <ul><li>Ligação, WhatsApp e e-mail na mesma tela</li><li>Texto pronto para cada tentativa</li><li>Atrasos e meta do dia sempre à vista</li></ul>
+    </div>
+    <img class="tela" src="/site/fila.webp" width="2160" height="1350" loading="lazy" alt="Fila de prospecção com a empresa da vez e o texto do contato">
+  </article>
+  <article class="passo">
+    <div>
+      <h2>Acompanha até a venda</h2>
+      <p>Cada negócio anda por quatro etapas, do diagnóstico ao fechamento. O quadro avisa quando algum fica parado ou passa da data prevista.</p>
+      <ul><li>Valor somado em cada etapa</li><li>Motivo registrado em cada perda</li><li>Comemoração na tela quando vende</li></ul>
+    </div>
+    <img class="tela" src="/site/vendas.webp" width="2160" height="1350" loading="lazy" alt="Quadro de vendas com quatro etapas e valores">
+  </article>
+  <article class="passo">
+    <div>
+      <h2>Mantém a equipe em movimento</h2>
+      <p>Metas, pontos, níveis e ranking para quem vende. Para quem lidera, a hierarquia da empresa e o desempenho de cada pessoa.</p>
+      <ul><li>Ranking da semana, do mês e do trimestre</li><li>Cada cargo vê só o que precisa</li><li>Avisos com hora marcada para o time</li></ul>
+    </div>
+    <img class="tela" src="/site/ranking.webp" width="2160" height="1350" loading="lazy" alt="Ranking da equipe por pontos na semana">
+  </article>
+  <p class="nota">Telas reais do sistema. Pessoas, empresas e valores são fictícios.</p>
+</section>
+
+<section class="faixa" id="peg">
+  <div class="peg">
+    <div>
+      <svg class="pegaso" viewBox="156 145 960 960" fill="currentColor" aria-hidden="true"><path class="p" d="M1011 725C1000 780 975 830 930 862C880 900 830 905 770 908C690 915 610 950 570 1012C573 955 580 895 592 842L663 839C690 810 720 795 770 785C850 765 940 755 1011 725Z"/><path class="p" d="M1087 487C1092 530 1088 565 1078 600C1055 670 995 703 915 718C840 733 780 742 732 772C705 790 682 813 663 839L585 878C592 828 604 772 626 708L723 685C780 655 870 620 950 578C1005 548 1050 520 1087 487Z"/><path class="p" d="M1086 202C1098 245 1104 285 1104 320C1104 400 1070 465 1000 510C925 560 860 565 800 600C765 620 742 655 723 685L603 788C622 690 662 588 720 515C770 455 830 428 900 385C975 335 1040 275 1086 202Z"/><path d="M305 327C325 333 345 348 359 364L385 430L320 420Z"/><path d="M359 285C395 295 428 325 450 365L440 400L359 400Z"/><path d="M327 1048C322 960 325 900 352 860C385 805 435 760 460 705C475 670 476 620 462 584C452 625 425 648 383 659C340 666 310 678 251 752Q247 756 240 756H205C180 754 168 740 168 718V668Q168 662 173 655L320 420L359 364C390 360 420 362 450 365C545 370 630 430 670 536C620 610 560 760 549 935L540 1048Z"/></svg>
+      <h2>Peg, a assistente que conhece a sua carteira</h2>
+      <p>Ela fica no canto da tela e trabalha com o que já está no sistema.</p>
+      <ul>
+        <li><strong>Consulta</strong>Fila, negócios parados, vendas, ranking e histórico de cada empresa.</li>
+        <li><strong>Escreve</strong>WhatsApp, e-mail e roteiro de ligação para copiar e enviar.</li>
+        <li><strong>Prepara</strong>Lembretes, anotações e mudanças de etapa. Nada acontece sem o vendedor confirmar.</li>
+        <li><strong>Avisa</strong>Uma vez por dia, mostra o que está pendente e por onde começar.</li>
+      </ul>
+    </div>
+    <img src="/site/peg.webp" width="600" height="1350" loading="lazy" alt="Conversa com a Peg, com uma mensagem escrita e um lembrete para confirmar">
+  </div>
+</section>
+
+<section class="faixa" id="planos">
+  <div class="topo"><h2>De graça para começar, pago para crescer</h2><p>O sistema de vendas inteiro está em todos os planos. Paga quem quer mais empresas com contato e mais uso da Peg.</p></div>
+  <div class="planos">
+    <div class="plano"><h3>Grátis</h3><div><b>50</b><span>empresas com contato por mês</span></div><div><b>300</b><span>créditos da Peg por mês</span></div><p>Sem custo</p></div>
+    <div class="plano"><h3>Pro</h3><div><b>1.000</b><span>empresas com contato por mês</span></div><div><b>5.000</b><span>créditos da Peg por mês</span></div><p>Em breve</p></div>
+    <div class="plano"><h3>Equipe</h3><div><b>5.000</b><span>empresas com contato por mês</span></div><div><b>25.000</b><span>créditos da Peg por mês</span></div><p>Em breve</p></div>
+  </div>
+  <p class="sempre">A Peg gasta conforme o tamanho da tarefa. Em testes, uma resposta curta gastou 4 créditos e um lembrete, 7. Os limites ainda podem mudar até o lançamento.</p>
+</section>
+
+<section class="faixa fim"><div>
+  <h2>Comece com a sua empresa</h2>
+  <p>Crie a conta, escolha um ramo e uma cidade e encontre as primeiras empresas para procurar. É grátis e não pede cartão.</p>
+  <a class="botao" href="/?criar">Criar conta grátis</a>
+</div></section>
+</main>
+<footer><img src="/site/marca.svg" alt="Pegasus enterprises"><a href="/?entrar">Já tenho conta</a></footer>
+</body>
+</html>

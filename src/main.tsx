@@ -10,10 +10,12 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router'
 import { Busca } from './casca/busca.tsx'
 import { Lado, setorDaRota } from './casca/lado.tsx'
+import { Peg } from './casca/peg.tsx'
 import { Porta, SenhaNova } from './casca/porta.tsx'
 import { Video } from './casca/video.tsx'
 import { Vivo } from './casca/vivo.tsx'
 import { cliente, useVer } from './kit/api.ts'
+import { Comemoracao } from './kit/comemora.tsx'
 import { Ditos } from './kit/ditos.tsx'
 import { EuContexto } from './kit/eu.tsx'
 import { Espera, Vazio } from './kit/pecas.tsx'
@@ -111,6 +113,7 @@ function Casca() {
           </Segura>
         </main>
         <Vivo />
+        <Peg key={`peg ${eu.data.id}`} />
         <Video key={eu.data.id} />
         <Busca aberta={busca} aoFechar={() => setBusca(false)} />
       </div>
@@ -122,6 +125,7 @@ createRoot(document.getElementById('raiz')!).render(
     <QueryClientProvider client={cliente}>
       <BrowserRouter>
         <Casca />
+        <Comemoracao />
         <Ditos />
       </BrowserRouter>
     </QueryClientProvider>

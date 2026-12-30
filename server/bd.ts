@@ -1,18 +1,62 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 
 export const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..')
-const ARQUIVO = process.env.PEGASUS_DADOS ?? join(RAIZ, 'dados', 'pegasus-b2b.db')
+/** Na web, cada cadastro cria uma empresa com banco próprio. Fora dela, há uma empresa só, neste computador. */
+export const WEB = process.env.PEGASUS_WEB === '1'
+const ARQUIVO = WEB ? ':memory:' : (process.env.PEGASUS_DADOS ?? join(RAIZ, 'dados', 'pegasus-b2b.db'))
 if (ARQUIVO !== ':memory:') mkdirSync(dirname(ARQUIVO), { recursive: true })
 export const novoBanco = ARQUIVO === ':memory:' || !existsSync(ARQUIVO)
-const bd = new DatabaseSync(ARQUIVO)
-bd.exec('pragma journal_mode = wal; pragma foreign_keys = on; pragma busy_timeout = 4000; pragma synchronous = normal')
+export type Banco = { nome: string; arquivo: string; bd: DatabaseSync; prontas: Map<string, StatementSync>; dentro: boolean }
+export function abrirBanco(arquivo: string, nome = ''): Banco {
+  const bd = new DatabaseSync(arquivo)
+  bd.exec('pragma journal_mode = wal; pragma foreign_keys = on; pragma busy_timeout = 4000; pragma synchronous = normal')
+
+// a Peg veio depois do primeiro esquema: em banco antigo, as tabelas dela nascem aqui
+bd.exec(`create table if not exists peg_conversas (
+  id integer primary key,
+  pessoa_id integer not null references pessoas(id) on delete cascade,
+  titulo text not null,
+  criada_em text not null,
+  mexida_em text not null
+);
+create index if not exists peg_conversas_pessoa on peg_conversas(pessoa_id, mexida_em);
+create table if not exists peg_falas (
+  id integer primary key,
+  conversa_id integer not null references peg_conversas(id) on delete cascade,
+  de text not null check (de in ('eu','peg')),
+  texto text not null,
+  -- a resposta com códigos no lugar dos nomes: é esta que volta para a IA
+  cru text not null default '',
+  em text not null
+);
+create index if not exists peg_falas_conversa on peg_falas(conversa_id);
+create table if not exists assinatura (id integer primary key check (id = 1), plano text not null);
+create table if not exists uso (mes text not null, tipo text not null, n integer not null default 0, primary key (mes, tipo));
+-- extrato dos créditos da Peg. Fica mesmo quando a conversa é apagada
+create table if not exists peg_gastos (
+  id integer primary key,
+  pessoa_id integer not null references pessoas(id) on delete cascade,
+  conversa_id integer,
+  n integer not null,
+  em text not null
+);
+create index if not exists peg_gastos_em on peg_gastos(em)`)
+  return { nome, arquivo, bd, prontas: new Map(), dentro: false }
+}
+const local = new AsyncLocalStorage<Banco>()
+// na web este fica vazio e sem tabelas: consulta feita fora de uma empresa falha, em vez de cair na empresa errada
+const padrao = abrirBanco(ARQUIVO)
+/** O banco da empresa deste pedido. */
+export const banco = () => local.getStore() ?? padrao
+export const noBanco = <T>(x: Banco, f: () => T): T => local.run(x, f)
 
 export type Valor = SQLInputValue
-const prontas = new Map<string, StatementSync>()
 const preparar = (sql: string) => {
+  const { bd, prontas } = banco()
   let s = prontas.get(sql)
   if (!s) {
     // consultas montadas com listas mudam muito: não deixa o cache crescer sem fim
@@ -33,20 +77,20 @@ export function atualizar(tabela: string, id: number, v: Record<string, Valor>) 
   const k = Object.keys(v)
   if (k.length) rodar(`update ${tabela} set ${k.map((x) => `${x} = ?`).join(', ')} where id = ?`, ...Object.values(v), id)
 }
-let dentro = false
 export function transacao<T>(f: () => T): T {
-  if (dentro) return f()
-  dentro = true
-  bd.exec('begin immediate')
+  const x = banco()
+  if (x.dentro) return f()
+  x.dentro = true
+  x.bd.exec('begin immediate')
   try {
     const r = f()
-    bd.exec('commit')
+    x.bd.exec('commit')
     return r
   } catch (e) {
-    bd.exec('rollback')
+    x.bd.exec('rollback')
     throw e
   } finally {
-    dentro = false
+    x.dentro = false
   }
 }
 /** Ids já conferidos como inteiros, para usar em `in (...)`. */
@@ -54,17 +98,19 @@ export const lista = (ids: readonly number[]) => (ids.length ? ids.map((i) => Ma
 
 export const temEsquema = () => numero("select count(*) from sqlite_master where name = 'pessoas'") > 0
 export function criarEsquema() {
-  if (!temEsquema()) bd.exec(readFileSync(join(RAIZ, 'server', 'esquema.sql'), 'utf8'))
+  if (!temEsquema()) banco().bd.exec(readFileSync(join(RAIZ, 'server', 'esquema.sql'), 'utf8'))
 }
 /** Guarda uma cópia inteira do banco antes de uma troca grande. */
 export function copiar(nome: string) {
-  if (ARQUIVO === ':memory:') return null
-  const destino = join(dirname(ARQUIVO), nome)
+  const { arquivo, bd } = banco()
+  if (arquivo === ':memory:') return null
+  const destino = join(dirname(arquivo), nome)
   bd.prepare('vacuum into ?').run(destino)
   return destino
 }
 export function esvaziar() {
+  const { bd } = banco()
   bd.exec('pragma foreign_keys = off')
-  for (const t of ['entregas', 'avisos', 'conquistas', 'missoes', 'atividades', 'negocios', 'leads', 'sessoes', 'historico', 'pessoas', 'cargos', 'empresa']) bd.exec(`delete from ${t}`)
+  for (const t of ['peg_gastos', 'uso', 'peg_falas', 'peg_conversas', 'entregas', 'avisos', 'conquistas', 'missoes', 'atividades', 'negocios', 'leads', 'sessoes', 'historico', 'pessoas', 'cargos', 'empresa']) bd.exec(`delete from ${t}`)
   bd.exec('pragma foreign_keys = on')
 }

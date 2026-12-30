@@ -10,22 +10,31 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { streamSSE } from 'hono/streaming'
 import { agora } from '../shared/datas.ts'
 import { chegaram, soltarAvisos, ultimaEntrega } from './avisos.ts'
-import { RAIZ, copiar, numero, temEsquema, todos, transacao, um } from './bd.ts'
+import { RAIZ, WEB, copiar, noBanco, numero, temEsquema, todos, transacao, um } from './bd.ts'
+import { abrirTodas, criar, emCada, entrarWeb, lerCracha } from './empresas.ts'
+import { completarCelulares } from './leads.ts'
 import { acoes, consultas, fora } from './registro.ts'
 import { comecar, semear } from './semente.ts'
 import { COOKIE, type Ctx, DIAS_SESSAO, abrirSessao, entrar, lerSessao, sair } from './sessao.ts'
 import { Falha } from './validar.ts'
 import { conectar, contar, desistir, soltar } from './vivo.ts'
 
+// chaves de API, fora do Git. Variável já definida no sistema tem preferência
+if (existsSync(join(RAIZ, '.env'))) process.loadEnvFile(join(RAIZ, '.env'))
 const DEV = process.argv.includes('--dev')
 const HOST = process.env.HOST ?? '127.0.0.1'
 const PORTA = Number(process.env.PORT ?? 5100)
 
-if (!temEsquema()) semear()
-soltarAvisos()
+if (WEB) abrirTodas()
+else {
+  if (!temEsquema()) semear()
+  transacao(completarCelulares)
+}
+const soltarTodos = () => (WEB ? emCada(() => void soltarAvisos()) : void soltarAvisos())
+soltarTodos()
 setInterval(() => {
   try {
-    soltarAvisos()
+    soltarTodos()
   } catch (e) {
     console.error('Avisos:', e)
   }
@@ -33,7 +42,8 @@ setInterval(() => {
 
 type Env = { Variables: { ctx: Ctx } }
 const app = new Hono<Env>()
-const ip = (c: { env: unknown }) => (c.env as { incoming?: IncomingMessage }).incoming?.socket.remoteAddress ?? ''
+/** Na web, o endereço de verdade vem de quem hospeda: a última parte do cabeçalho é a que o visitante não inventa. */
+const ip = (c: { env: unknown; req: { header(n: string): string | undefined } }) => (WEB && (c.req.header('x-real-ip') ?? c.req.header('x-forwarded-for')?.split(',').at(-1)?.trim())) || ((c.env as { incoming?: IncomingMessage }).incoming?.socket.remoteAddress ?? '')
 const batidas = new Map<string, { n: number; ate: number }>()
 function frear(chave: string, max: number, janela = 600_000) {
   const t = Date.now()
@@ -74,11 +84,13 @@ const corpo = async (c: { req: { json(): Promise<unknown> } }) => {
   if (typeof x !== 'object' || x === null || Array.isArray(x)) throw new Falha('Pedido mal formado')
   return x as Record<string, unknown>
 }
-const lembrar = (c: Parameters<typeof setCookie>[0], token: string) => setCookie(c, COOKIE, token, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: DIAS_SESSAO * 86400, secure: new URL(c.req.url).protocol === 'https:' })
+const lembrar = (c: Parameters<typeof setCookie>[0], token: string) => setCookie(c, COOKIE, token, { httpOnly: true, sameSite: 'Lax', path: '/', maxAge: DIAS_SESSAO * 86400, secure: new URL(c.req.url).protocol === 'https:' || (WEB && c.req.header('x-forwarded-proto') === 'https') })
 const ehExemplo = () => numero('select exemplo from empresa') === 1
 
 // ---------- porta de entrada ----------
+app.get('/api/saude', (c) => c.json({ ok: true }))
 app.get('/api/porta', (c) => {
+  if (WEB) return c.json({ empresa: '', exemplo: false, web: true, perfis: [] })
   const e = um<{ nome: string; exemplo: number }>('select nome, exemplo from empresa')!
   return c.json({
     empresa: e.nome,
@@ -90,11 +102,11 @@ app.get('/api/porta', (c) => {
 app.post('/api/entrar', async (c) => {
   frear(`entrar:${ip(c)}`, 12)
   const a = await corpo(c)
-  lembrar(c, entrar(String(a.email ?? ''), String(a.senha ?? '')))
+  lembrar(c, (WEB ? entrarWeb : entrar)(String(a.email ?? ''), String(a.senha ?? '')))
   return c.json({ ok: true })
 })
 app.post('/api/exemplo', async (c) => {
-  if (!ehExemplo()) throw new Falha('A empresa de exemplo já foi substituída', 403)
+  if (WEB || !ehExemplo()) throw new Falha('A empresa de exemplo já foi substituída', 403)
   const id = Number((await corpo(c)).id)
   if (!numero('select count(*) from pessoas where id = ? and ativo = 1 and senha is null', id)) throw new Falha('Perfil não encontrado', 404)
   lembrar(c, abrirSessao(id))
@@ -102,6 +114,10 @@ app.post('/api/exemplo', async (c) => {
 })
 app.post('/api/comecar', async (c) => {
   frear(`comecar:${ip(c)}`, 5)
+  if (WEB) {
+    lembrar(c, criar(await corpo(c)))
+    return c.json({ ok: true })
+  }
   // depois que a empresa é de verdade, ninguém apaga por aqui
   if (!ehExemplo()) throw new Falha('Este sistema já tem uma empresa', 403)
   const a = await corpo(c)
@@ -112,13 +128,21 @@ app.post('/api/comecar', async (c) => {
 })
 app.post('/api/sair', (c) => {
   const t = getCookie(c, COOKIE)
-  if (t) sair(t)
+  const x = WEB ? lerCracha(t) : null
+  if (x) noBanco(x.banco, () => sair(x.token))
+  else if (t && !WEB) sair(t)
   deleteCookie(c, COOKIE, { path: '/' })
   return c.json({ ok: true })
 })
 
 // ---------- dentro ----------
 app.use('/api/*', async (c, next) => {
+  if (WEB) {
+    const x = lerCracha(getCookie(c, COOKIE))
+    if (!x) throw new Falha('Entre para continuar', 401)
+    c.set('ctx', x.ctx)
+    return noBanco(x.banco, next)
+  }
   const ctx = lerSessao(getCookie(c, COOKIE))
   if (!ctx) throw new Falha('Entre para continuar', 401)
   c.set('ctx', ctx)
@@ -191,6 +215,12 @@ if (DEV) {
   app.use('/assets/*', async (c, next) => {
     await next()
     if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
+  })
+  // na web, quem ainda não entrou conhece a marca primeiro
+  app.get('/', async (c, next) => {
+    if (!WEB || new URL(c.req.url).search || lerCracha(getCookie(c, COOKIE))) return next()
+    c.header('Cache-Control', 'no-store')
+    return c.html(readFileSync(join(dist, 'site', 'index.html'), 'utf8'))
   })
   app.use('*', serveStatic({ root: dist }))
   app.get('*', (c) => c.html(readFileSync(join(dist, 'index.html'), 'utf8')))

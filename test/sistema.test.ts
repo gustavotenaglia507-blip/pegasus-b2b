@@ -163,5 +163,5 @@ test('começar de verdade deixa só a direção, sem dados fictícios', () => {
   assert.equal(numero('select count(*) from pessoas'), 1)
   assert.equal(numero('select count(*) from leads'), 0)
   const eu = como(id)
-  for (const [k, f] of Object.entries(consultas)) if (!['lead', 'negocio', 'leitura'].includes(k)) assert.doesNotThrow(() => (f as (c: unknown, a: unknown) => unknown)(eu, { id, q: 'aa' }), k)
+  for (const [k, f] of Object.entries(consultas)) if (!['lead', 'negocio', 'leitura', 'peg.conversa'].includes(k)) assert.doesNotThrow(() => (f as (c: unknown, a: unknown) => unknown)(eu, { id, q: 'aa' }), k)
 })

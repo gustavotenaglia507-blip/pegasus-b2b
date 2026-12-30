@@ -46,8 +46,9 @@
     background: var(--n2); border: 0; border-bottom: 3px solid var(--apagada); border-radius: 0;
     transition: border-color var(--rapido), background-color var(--rapido);
   }
-  .entrada:hover { background: var(--n3); }
-  .entrada:focus-visible { outline: 0; border-color: var(--pigmento); background: var(--n3); }
+  /* só a cor: com `background` a seta do select se repetia no campo inteiro */
+  .entrada:hover { background-color: var(--n3); }
+  .entrada:focus-visible { outline: 0; border-color: var(--pigmento); background-color: var(--n3); }
   .abertura .entrada, .filtros .entrada { background-color: var(--n1); }
   [data-cheio] .entrada { background-color: var(--n2); }
   textarea.entrada { height: auto; min-height: 96px; padding: 11px 14px; line-height: 1.45; resize: vertical; field-sizing: content; }

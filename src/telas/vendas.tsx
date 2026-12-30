@@ -4,6 +4,7 @@ import { curta, diaFalado, hoje, mesLongo } from '../../shared/datas.ts'
 import { nomeCurto, plural, primeiroNome, reais, reaisCurto } from '../../shared/numeros.ts'
 import { type Resposta, useFazer, useVer } from '../kit/api.ts'
 import { useArraste } from '../kit/arraste.ts'
+import { comemorar } from '../kit/comemora.tsx'
 import { useEu } from '../kit/eu.tsx'
 import { Abertura, Caixa, Campo, Dinheiro, EscolhaPessoa, Gaveta, Numero, Opcoes, Pronto, Rosto, SelecaoPessoa, Vazio, useParam } from '../kit/pecas.tsx'
 import { Icone, type NomeIcone } from '../marca/icone.tsx'
@@ -115,7 +116,7 @@ function Quadro({ d, abrir, fechar, gere }: { d: D; abrir: (id: number) => void;
       <p className="q dica-quadro">Arraste para mudar de etapa. No celular, segure. No teclado, Alt e as setas.</p>
       {levando !== null && (
         <div className="destinos">
-          <div {...alvo('ganho')}><Icone nome="ganho" t={72} monta /><strong className="cartaz">Ganhou</strong></div>
+          <div {...alvo('ganho')}><Icone nome="ganho" t={72} monta /><strong className="cartaz">Vendeu</strong></div>
           <div {...alvo('perdido')}><Icone nome="perdido" t={72} monta /><strong className="cartaz">Perdeu</strong></div>
         </div>
       )}
@@ -197,7 +198,7 @@ function NegocioAberto({ id, aoFechar, fechar }: { id: number | null; aoFechar: 
       setor="vendas"
       titulo={n?.empresa ?? 'Negócio'}
       frase={n && [n.titulo, n.cidade, primeiroNome(n.dono)].filter(Boolean).join(', ')}
-      pe={n && (aberto ? <><button type="button" className="botao principal" onClick={() => fechar({ n, tipo: 'ganho' })}><Icone nome="ganho" t={18} />Ganhou</button><button type="button" className="botao" onClick={() => fechar({ n, tipo: 'perdido' })}><Icone nome="perdido" t={15} />Perdeu</button></> : <button type="button" className="botao" disabled={reabrir.indo} onClick={() => reabrir.rodar({ id: n.id })}><Icone nome="repetir" t={16} />Reabrir negócio</button>)}
+      pe={n && (aberto ? <><button type="button" className="botao principal" onClick={() => fechar({ n, tipo: 'ganho' })}><Icone nome="ganho" t={18} />Vendeu</button><button type="button" className="botao" onClick={() => fechar({ n, tipo: 'perdido' })}><Icone nome="perdido" t={15} />Perdeu</button></> : <button type="button" className="botao" disabled={reabrir.indo} onClick={() => reabrir.rodar({ id: n.id })}><Icone nome="repetir" t={16} />Reabrir negócio</button>)}
     >
       {q.error && !n ? <Vazio titulo="Não deu para abrir">{q.error.message}</Vazio> : !n ? <div className="espera" /> : (
         <>
@@ -245,7 +246,10 @@ function NegocioAberto({ id, aoFechar, fechar }: { id: number | null; aoFechar: 
 function Fechar({ fim, aoFechar }: { fim: Fim | null; aoFechar: () => void }) {
   const [valor, setValor] = useState<number | null>(null)
   const [motivo, setMotivo] = useState('')
-  const ganhar = useFazer('negocio.ganhar', aoFechar)
+  const ganhar = useFazer('negocio.ganhar', () => {
+    if (fim) comemorar({ empresa: fim.n.empresa, valor: valor ?? fim.n.valor })
+    aoFechar()
+  })
   const perder = useFazer('negocio.perder', aoFechar)
   useEffect(() => { if (fim) setValor(fim.n.valor), setMotivo('') }, [fim])
   const ganhou = fim?.tipo === 'ganho'

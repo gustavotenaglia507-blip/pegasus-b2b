@@ -98,8 +98,9 @@ export function abrirSessao(pessoa: number): string {
   inserir('sessoes', { token: resumo(token), pessoa_id: pessoa, expira_em: somar(hoje(), DIAS_SESSAO) })
   return token
 }
+export const quemEntra = (email: string) => um<{ id: number; senha: string | null }>('select id, senha from pessoas where email = ? and ativo = 1', String(email ?? '').trim())
 export function entrar(email: string, senha: string): string {
-  const p = um<{ id: number; senha: string | null }>('select id, senha from pessoas where email = ? and ativo = 1', String(email ?? '').trim())
+  const p = quemEntra(email)
   if (!confere(String(senha ?? ''), p?.senha ?? null) || !p) throw new Falha('E-mail ou senha não conferem', 401)
   return abrirSessao(p.id)
 }

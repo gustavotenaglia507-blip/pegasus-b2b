@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { PERIODOS, type Periodo, haQuanto } from '../../shared/datas.ts'
 import { inteiro, plural, porcento, reaisCurto } from '../../shared/numeros.ts'
@@ -50,7 +50,7 @@ export default function Equipe() {
                     <li key={x.id}>
                       <button type="button" data-cheio={x.ritmo.atras > 0 && x.ritmo.parte < 1 ? undefined : 'rh'} onClick={() => ir(`/equipe/${x.id}`)}>
                         <span className="pessoa"><Rosto nome={x.nome} tamanho={48} neutro={x.nivel === 1} /><span>{x.nome}<small>{x.cargo}, {plural(x.equipe, 'pessoa', 'pessoas')}</small></span></span>
-                        <strong className="cartaz"><Numero v={x.ritmo.parte} como={porcento} /></strong>
+                        <strong className="cartaz" style={{ '--letras': porcento(x.ritmo.parte).length } as CSSProperties}><Numero v={x.ritmo.parte} como={porcento} /></strong>
                         <span className="lideres-meta">{reaisCurto(x.vendidoMes)} de {reaisCurto(x.metaMes)}{x.ritmo.atras > 0 && x.ritmo.parte < 1 && <b className="ruim">{reaisCurto(x.ritmo.atras)} atrás</b>}</span>
                       </button>
                     </li>

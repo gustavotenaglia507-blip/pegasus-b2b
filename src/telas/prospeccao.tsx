@@ -2,13 +2,14 @@ import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { CANAIS, type Canal, type Passo, RESULTADOS, type Resultado, RAMOS_COMUNS, UFS, nomeCanal } from '../../shared/comercial.ts'
 import { diaFalado, hoje, proximoUtil, somar, somarUteis } from '../../shared/datas.ts'
 import { inteiro, lerFone, plural, porcento, semAcento } from '../../shared/numeros.ts'
-import { type Resposta, buscarFora, useFazer, useVer } from '../kit/api.ts'
+import { type Resposta, buscarFora, cliente, useFazer, useVer } from '../kit/api.ts'
 import { Link } from 'react-router'
 import { dizer } from '../kit/ditos.tsx'
 import { useEu } from '../kit/eu.tsx'
 import { Barras } from '../kit/graficos.tsx'
 import { Abas, Abertura, Bloco, Campo, EscolhaPessoa, Numero, Opcoes, Pena, Pronto, Rosto, Vazio, useParam } from '../kit/pecas.tsx'
 import { Icone, type NomeIcone, iconeDoRamo } from '../marca/icone.tsx'
+import { Ficha } from './ficha.tsx'
 import { Historia } from './historia.tsx'
 import { Etapa, NovoNegocio, ParaQuem } from './leads.tsx'
 
@@ -127,11 +128,11 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
       <header data-cheio="vendas">
         <Icone nome={iconeDoRamo(l.segmento)} t={150} monta />
         <div>
-          <h2 className="cartaz">{l.empresa}</h2>
+          <h2 className="cartaz" style={{ '--letras': Math.max(...l.empresa.split(/\s+/).map((p) => p.length)) } as CSSProperties}>{l.empresa}</h2>
           <p>{[l.segmento, l.cidade && `${l.cidade}, ${l.uf}`, l.porte].filter(Boolean).join(', ')}</p>
         </div>
         <p className="contato-quem">
-          <strong className="cartaz">{canal === 'email' ? l.email || 'Sem e-mail' : l.telefone || 'Sem telefone'}</strong>
+          <strong className="cartaz" style={{ '--letras': (canal === 'email' ? l.email || 'Sem e-mail' : l.telefone || 'Sem telefone').length } as CSSProperties}>{canal === 'email' ? l.email || 'Sem e-mail' : l.telefone || 'Sem telefone'}</strong>
           <span>{l.contato ? <><b>{l.contato}</b>{l.contato_cargo && `, ${l.contato_cargo.toLowerCase()}`}</> : 'Contato não informado'}</span>
         </p>
         <div className="contato-passo">
@@ -272,6 +273,13 @@ function Empresas() {
   const [indo, setIndo] = useState(false)
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [para, setPara] = useState('roda')
+  const plano = useVer('plano').data
+  const [fonte, setFonte] = useState<'aberta' | 'casa'>('aberta')
+  const [quer, setQuer] = useState({ comEmail: true, celular: true, semMei: false, semContador: true, novas: false })
+  const [quantas, setQuantas] = useState(25)
+  const [continua, setContinua] = useState<string | null>(null)
+  const [resta, setResta] = useState(0)
+  const [ficha, setFicha] = useState<Achadas['empresas'][number] | null>(null)
   const vez = useRef(0)
   useEffect(() => {
     void carregarListas().then(setLs)
@@ -291,8 +299,18 @@ function Empresas() {
     const idCidade = cidade ? cidades.find((c) => semAcento(c[1]) === semAcento(cidade.trim()))?.[0] : null
     if (cidade && !idCidade) return dizer(`Não achei ${cidade} em ${uf}`, { mal: true })
     setIndo(true)
-    if (!mais) setL(null), setSel(new Set()), setLidas(0)
+    if (!mais) setL(null), setSel(new Set()), setLidas(0), setContinua(null), setCursor(null)
     try {
+      if (fonte === 'casa') {
+        const r = await buscarFora('empresas.completas', { ramos: [...new Set(ramos.flatMap((x) => x.ids))].slice(0, 20), uf, cidade: idCidade, ...quer, quantas, continua: mais && continua ? continua : undefined })
+        void cliente.invalidateQueries({ queryKey: ['plano'] })
+        if (vez.current !== minha) return
+        setL((x) => [...(mais ? (x ?? []) : []), ...r.empresas])
+        setLidas((x) => x + r.empresas.length)
+        setContinua(r.continua)
+        setResta(r.resta)
+        return
+      }
       let r = await buscarFora('empresas.buscar', { ramos: [...new Set(ramos.flatMap((x) => x.ids))].slice(0, 20), uf, cidade: idCidade, cursor: mais ? cursor : null })
       for (let n = 0; r.espera && n < 12; n++) {
         for (let s = r.espera.segundos; s > 0; s--) {
@@ -318,11 +336,21 @@ function Empresas() {
     }
   }
   const alternar = (id: string, nome: string, ids: number[]) => setRamos((r) => (r.some((x) => x.id === id) ? r.filter((x) => x.id !== id) : [...r, { id, nome, ids }]))
-  const vistas = l?.filter((e) => (!so.celular || e.celular) && (!so.email || e.email) && (!so.semMei || !e.mei) && (!so.novas || !e.ja)) ?? []
+  const temEmail = !!l?.some((e) => e.email)
+  const sobram = plano ? Math.max(0, plano.empresas - plano.gasto.empresas) : 0
+  const mudarFonte = (f: 'aberta' | 'casa') => { vez.current++; setFonte(f); setL(null); setSel(new Set()); setIndo(false); setFalta(null); setCursor(null); setContinua(null) }
+  const vistas = l?.filter((e) => (!so.celular || e.celular) && (!so.email || !temEmail || e.email) && (!so.semMei || !e.mei) && (!so.novas || !e.ja)) ?? []
   const livres = vistas.filter((e) => !e.ja)
+  const marcar = (cnpj: string) => setSel((s) => { const n = new Set(s); n.has(cnpj) ? n.delete(cnpj) : n.add(cnpj); return n })
   return (
     <div className="pilha">
       <Bloco className="garimpo">
+        {plano?.casa && (
+          <div className="campo">
+            <span>Onde buscar</span>
+            <Opcoes rotulo="Onde buscar" valor={fonte} aoMudar={mudarFonte} opcoes={[{ id: 'aberta', nome: 'Gratuita, sem e-mail' }, { id: 'casa', nome: 'Completa, com e-mail e celular' }]} />
+          </div>
+        )}
         <div className="campo">
           <span>Ramo</span>
           <div className="ramos grandes">
@@ -346,42 +374,52 @@ function Empresas() {
           <datalist id="cidades">{cidades.map((c) => <option key={c[0]} value={c[1]} />)}</datalist>
           <button type="button" className="botao principal" disabled={!ramos.length || indo} onClick={() => buscar(false)}><Icone nome="busca" t={18} />{indo && !l ? 'Buscando' : 'Buscar empresas'}</button>
         </div>
-        <p className="q">Dados abertos da Receita Federal, pela Minha Receita. Saem daqui só o ramo e o lugar.</p>
+        {fonte === 'casa' ? (
+          <>
+            <div className="acoes" style={{ gap: '10px 22px' }}>
+              {([['comEmail', 'Só com e-mail'], ['celular', 'Só com celular'], ['semContador', 'Sem e-mail de contador'], ['semMei', 'Sem MEI'], ['novas', 'Abertas há menos de 90 dias']] as const).map(([k, n]) => <label key={k} className="marcar"><input type="checkbox" checked={quer[k]} onChange={(e) => { setQuer({ ...quer, [k]: e.target.checked }); setContinua(null) }} />{n}</label>)}
+              <label className="marcar">Trazer até <select className="entrada curta" value={quantas} onChange={(e) => setQuantas(Number(e.target.value))}>{[10, 25, 50, 100].map((n) => <option key={n}>{n}</option>)}</select></label>
+            </div>
+            <p className="q">Cada empresa trazida gasta 1 do plano. {sobram ? `Restam ${inteiro(sobram)} neste mês.` : 'As deste mês acabaram.'} Quem já está no seu banco não entra de novo. Dados da Casa dos Dados.</p>
+          </>
+        ) : <p className="q">Dados abertos da Receita Federal, pela Minha Receita. Saem daqui só o ramo e o lugar.</p>}
       </Bloco>
       {indo && (
         <div className="bloco esperando" data-cheio="geral" role="status">
           <Icone nome="busca" t={96} monta />
           <strong className="cartaz">Procurando</strong>
-          <p>{falta === null ? 'Enviando a busca.' : falta ? `Buscas grandes entram em uma fila pública. Confiro de novo em ${falta} s.` : 'Conferindo se ficou pronto.'}</p>
+          <p>{fonte === 'casa' ? 'Consultando a Casa dos Dados.' : falta === null ? 'Enviando a busca.' : falta ? `Buscas grandes entram em uma fila pública. Confiro de novo em ${falta} s.` : 'Conferindo se ficou pronto.'}</p>
         </div>
       )}
       {l && (
-        <Bloco titulo={plural(vistas.length, 'empresa para procurar', 'empresas para procurar')} lado={<span className="q">{inteiro(lidas)} registros lidos, só ativas com contato</span>}>
+        <Bloco titulo={plural(vistas.length, 'empresa para procurar', 'empresas para procurar')} lado={<span className="q">{fonte === 'casa' ? `${plural(lidas, 'empresa trazida', 'empresas trazidas')}${resta ? `, há mais ${inteiro(resta)}` : ''}` : `${inteiro(lidas)} registros lidos, só ativas com contato`}</span>}>
           <div className="acoes" style={{ gap: '10px 22px', marginBottom: 14 }}>
-            {([['celular', 'Com celular'], ['email', 'Com e-mail'], ['semMei', 'Sem MEI'], ['novas', 'Esconder quem já está no banco']] as const).map(([k, n]) => <label key={k} className="marcar"><input type="checkbox" checked={so[k]} onChange={(e) => setSo({ ...so, [k]: e.target.checked })} />{n}</label>)}
+            {([['celular', 'Com celular'], ['email', 'Com e-mail'], ['semMei', 'Sem MEI'], ['novas', 'Esconder quem já está no banco']] as const).filter(([k]) => k !== 'email' || temEmail).map(([k, n]) => <label key={k} className="marcar"><input type="checkbox" checked={so[k]} onChange={(e) => setSo({ ...so, [k]: e.target.checked })} />{n}</label>)}
           </div>
           {vistas.length ? (
             <div className="rola">
               <table className="tabela">
-                <thead><tr><th style={{ width: 34 }}><input type="checkbox" className="caixa" aria-label="Marcar todas" checked={livres.length > 0 && livres.every((e) => sel.has(e.cnpj))} onChange={(e) => setSel(e.target.checked ? new Set(livres.slice(0, 500).map((x) => x.cnpj)) : new Set())} /></th><th>Empresa</th><th>Contato</th><th>Lugar</th><th>Porte</th><th>Aberta em</th></tr></thead>
+                <thead><tr><th style={{ width: 34 }}><input type="checkbox" className="caixa" aria-label="Marcar todas" checked={livres.length > 0 && livres.every((e) => sel.has(e.cnpj))} onChange={(e) => setSel(e.target.checked ? new Set(livres.slice(0, 500).map((x) => x.cnpj)) : new Set())} /></th><th>Empresa</th><th>Contato</th><th>Lugar</th><th>Porte</th><th>Aberta em</th><th aria-label="Ficha" /></tr></thead>
                 <tbody>
                   {vistas.slice(0, 300).map((e) => (
-                    <tr key={e.cnpj} data-marcada={sel.has(e.cnpj) || undefined}>
-                      <td><input type="checkbox" className="caixa" aria-label={`Marcar ${e.empresa}`} disabled={e.ja} checked={sel.has(e.cnpj)} onChange={(x) => setSel((s) => { const n = new Set(s); x.target.checked ? n.add(e.cnpj) : n.delete(e.cnpj); return n })} /></td>
+                    <tr key={e.cnpj} data-abre data-marcada={sel.has(e.cnpj) || undefined} onClick={(x) => { if (!(x.target as HTMLElement).closest('input') && !getSelection()?.toString()) setFicha(e) }}>
+                      <td><input type="checkbox" className="caixa" aria-label={`Marcar ${e.empresa}`} disabled={e.ja} checked={sel.has(e.cnpj)} onChange={() => marcar(e.cnpj)} /></td>
                       <td><span className="empresa-linha"><Icone nome={iconeDoRamo(e.segmento)} t={34} /><span><span className="nome-linha">{e.empresa}</span><small>{e.segmento}</small></span></span></td>
                       <td>{e.telefone || 'Sem telefone'}<small>{e.email || e.contato}</small></td>
                       <td>{e.cidade}, {e.uf}<small>{e.endereco}</small></td>
                       <td>{e.porte}</td>
                       <td>{e.ja ? 'Já no banco' : e.aberta_em?.slice(0, 4) ?? ''}</td>
+                      <td><button type="button" className="botao menor" aria-label={`Ver a ficha de ${e.empresa}`} onClick={(x) => { x.stopPropagation(); setFicha(e) }}>Ver ficha</button></td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           ) : <p className="apoio">Nenhuma empresa passou nos filtros. Desmarque um deles ou busque mais.</p>}
-          {cursor && <button type="button" className="botao mais" disabled={indo} onClick={() => buscar(true)}>Buscar mais</button>}
+          {(cursor || continua) && <button type="button" className="botao mais" disabled={indo} onClick={() => buscar(true)}>{continua ? `Trazer mais ${Math.min(quantas, resta)}` : 'Buscar mais'}</button>}
         </Bloco>
       )}
+      <Ficha empresa={ficha} marcada={!!ficha && sel.has(ficha.cnpj)} aoMarcar={() => ficha && marcar(ficha.cnpj)} aoFechar={() => setFicha(null)} />
       {sel.size > 0 && (
         <div className="bandeja" data-cheio="geral">
           <strong>{plural(sel.size, 'empresa marcada', 'empresas marcadas')}</strong>

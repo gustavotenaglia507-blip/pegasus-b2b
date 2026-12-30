@@ -33,9 +33,16 @@ Cada pessoa cadastrada recebe uma senha provisória, mostrada uma vez, e cria a 
 
 São os cargos iniciais. Em **Hierarquia > Cargos e acessos** dá para criar outros e mudar o alcance. A regra vale no servidor, não só na tela.
 
+## Na web
+
+Com `PEGASUS_WEB=1`, quem abre o endereço vê a página da marca (`public/site`) e cria a própria empresa. Cada empresa tem um banco separado em `PEGASUS_PASTA`, que precisa ficar em um disco permanente. O `Dockerfile` já sobe nesse modo. `PEGASUS_MAX_EMPRESAS` limita os cadastros (5 se não disser outro número), porque cada um pode gastar o plano Grátis nas chaves do servidor. Nesse modo ninguém troca de plano. Use sempre com HTTPS e um só servidor por pasta.
+
 ## O que sai para a internet
 
 - A busca de empresas usa os dados abertos do CNPJ, pela [Minha Receita](https://minhareceita.org). Saem só o ramo e o lugar, ou o CNPJ.
+- A busca completa usa a [Casa dos Dados](https://casadosdados.com.br) se houver `CASADOSDADOS_API_KEY` no `.env`. Saem os filtros e os CNPJs que já estão no banco. Cada empresa devolvida gasta 1 do saldo da conta e 1 do plano. Os limites dos planos ficam em `shared/planos.ts`.
+- A Peg gasta créditos do plano: 1 a cada mil tokens lidos ou escritos pela IA, no mínimo 1 por resposta. Pedido que falha não gasta. O extrato por pessoa fica em Conta e empresa.
+- A Peg, assistente no canto da tela, só usa a internet se houver `DEEPSEEK_API_KEY` no arquivo `.env` da pasta do projeto (fora do Git, sem criptografia). Aí a pergunta digitada vai ao DeepSeek, na China, junto com ramo, cidade, etapa, datas, valores, pontos e motivos de perda. Nomes de empresa, de contato e da equipe e as anotações vão como códigos; telefone e e-mail não vão. As conversas ficam guardadas no banco, e cada pessoa só vê as suas. Sem ela, ela dá respostas prontas e nada sai.
 - Nada mais. Os dados ficam em `dados/pegasus-b2b.db`, neste computador. Guarde uma cópia da pasta `dados`.
 
 WhatsApp, e-mail e ligação abrem no aplicativo da pessoa, com o texto pronto. O sistema nunca envia nada sozinho.

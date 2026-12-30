@@ -26,13 +26,13 @@
   @keyframes acende { from { clip-path: inset(0 100% 0 0); } }
 
   /* ---------- dashboard ---------- */
-  .voo { position: relative; margin-inline: calc(-1 * var(--margem)); padding-top: 26px; overflow: hidden; }
+  .voo { container-type: inline-size; position: relative; margin-inline: calc(-1 * var(--margem)); padding-top: 26px; overflow: hidden; }
   .voo-texto { position: relative; z-index: 3; display: flex; align-items: flex-start; justify-content: space-between; gap: 20px 40px; padding-inline: var(--margem); }
   .voo-texto .acoes { justify-content: flex-end; }
   .voo-frase { max-width: 40ch; font-size: clamp(18px, 1.55vw, 24px); font-stretch: 108%; line-height: 1.3; }
   .voo-frase strong { font-weight: 780; }
   .voo-frase .ruim { font-weight: 760; }
-  .voo-numero { position: relative; z-index: 2; margin: 40px 0 -130px; padding-left: calc(var(--margem) - 0.05em); font-size: clamp(120px, 24.4vw, 470px); line-height: 0.74; white-space: nowrap; pointer-events: none; }
+  .voo-numero { position: relative; z-index: 2; margin: 40px 0 max(-130px, -0.62em); padding-left: calc(var(--margem) - 0.05em); --cabe: calc((100cqw - 2 * var(--margem)) / (var(--letras, 3) * 0.7)); font-size: min(clamp(120px, 24.4vw, 470px), var(--cabe)); line-height: 0.74; white-space: nowrap; pointer-events: none; }
   .voo-monte { position: relative; cursor: crosshair; touch-action: pan-y; }
   .voo-monte:focus-visible { outline-offset: -4px; }
   .voo-monte svg { display: block; }
@@ -65,7 +65,7 @@
   .funil small { display: block; margin-top: 4px; font-size: 15px; font-weight: 500; }
 
   .aberto-campo { display: flex; gap: 0; margin-inline: calc(-1 * var(--margem)); }
-  .aberto-campo > span { display: grid; align-content: end; flex-basis: 150px; min-width: 0; min-height: clamp(210px, 21vw, 330px); padding: 20px; padding-left: var(--margem); font-weight: 600; line-height: 1.2; }
+  .aberto-campo > span { display: grid; align-content: end; flex-basis: 150px; min-width: min-content; min-height: clamp(210px, 21vw, 330px); padding: 20px; padding-left: var(--margem); font-weight: 600; line-height: 1.2; }
   .aberto-campo > span + span { padding-left: 20px; }
   .aberto-campo .icone { margin-bottom: auto; }
   .aberto-campo strong { font-size: clamp(24px, 2.9vw, 52px); font-weight: 800; font-stretch: 114%; letter-spacing: -0.05em; line-height: 1; white-space: nowrap; }
@@ -106,7 +106,7 @@
   @media (max-width: 720px) {
     .voo-texto { flex-direction: column; }
     .voo-texto .acoes { justify-content: flex-start; }
-    .voo-numero { margin: 30px 0 -60px; font-size: 30vw; }
+    .voo-numero { margin: 30px 0 max(-60px, -0.5em); font-size: min(30vw, var(--cabe)); }
     .hoje a { width: calc(100% - var(--recuo) * 0.3); grid-template-columns: 40px auto minmax(0, 1fr); padding-right: 40px; }
     .hoje a > .icone:first-child { width: 40px; }
     .hoje a > .icone:last-child { display: none; }
@@ -120,8 +120,9 @@
     .aberto-campo .icone { margin: 0; }
     .funil li[data-fora] .pena > span > span { position: absolute; left: max(calc(var(--parte) + 14px), 152px); }
     .contra { padding-inline: 16px 24px; }
-    .contra :is(td, tbody th) { padding-right: 8px; font-size: 15px; }
-    .contra td strong { font-size: 23px; }
+    .contra :is(td, tbody th) { padding-right: 8px; font-size: 14px; }
+    .contra tbody th { white-space: normal; }
+    .contra td strong { font-size: 20px; }
     .contra tbody th .icone { display: none; }
     .time { --quem: minmax(0, 118px); }
     .time .rosto { display: none; }
@@ -265,7 +266,11 @@
   .ramos button { --bico: 20px; display: inline-flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 24px 6px 14px; background: var(--n2); border-radius: var(--pena); font-weight: 560; line-height: 1.25; transition: background-color var(--rapido), color var(--rapido); }
   .ramos button:hover { background: var(--n3); }
   .ramos button[aria-pressed='true'] { background: var(--pigmento); color: var(--tinta); font-weight: 680; }
-  .ramos.grandes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  /* 18 ramos: 9, 6 ou 3 por linha fecham sempre sem sobra */
+  .garimpo > .campo { container-type: inline-size; }
+  .ramos.grandes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  @container (min-width: 780px) { .ramos.grandes { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+  @container (min-width: 1300px) { .ramos.grandes { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
   .ramos.grandes button { --bico: 44px; display: grid; align-content: space-between; justify-items: start; min-height: 122px; padding: 16px 16px 14px; border-radius: 0 0 44px 0; font-size: 15.5px; }
   .ramos.grandes button[aria-pressed='true'] { background: var(--aco); }
   .garimpo-linha { display: grid; grid-template-columns: minmax(0, 1.5fr) 100px minmax(0, 1.2fr) auto; align-items: end; gap: 10px; }
@@ -278,7 +283,7 @@
   .esperando .icone { grid-row: 1 / span 2; }
   .esperando strong { align-self: end; font-size: clamp(36px, 5vw, 80px); }
   .esperando p { align-self: start; margin-top: 10px; }
-  @media (max-width: 820px) { .garimpo-linha { grid-template-columns: 1fr 1fr; } .ramos.grandes { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } .ramos.grandes button { min-height: 100px; padding: 12px; font-size: 14.5px; } .esperando .icone { width: 60px; } }
+  @media (max-width: 820px) { .garimpo-linha { grid-template-columns: 1fr 1fr; } .ramos.grandes button { min-height: 100px; padding: 12px; font-size: 14.5px; } .esperando .icone { width: 60px; } }
 
   /* ---------- campo de vendas ---------- */
   .quadro { display: grid; grid-template-columns: repeat(4, minmax(268px, 1fr)); align-items: stretch; overflow-x: auto; margin-inline: calc(-1 * var(--margem)); scrollbar-width: thin; }
@@ -327,7 +332,7 @@
   .lideres button { display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 34px; width: 100%; height: 100%; padding: 26px var(--margem) 26px; background: var(--fundo, var(--n2)); border-radius: 0; }
   .lideres li:nth-child(even) button[data-cheio] { --fundo: color-mix(in oklab, var(--cobre) 84%, white); }
   .lideres li { container-type: inline-size; }
-  .lideres button > strong { font-size: clamp(56px, 24cqi, 150px); }
+  .lideres button > strong { font-size: min(clamp(56px, 24cqi, 150px), (100cqi - 2 * var(--margem)) / (var(--letras, 4) * 0.7)); white-space: nowrap; }
   .lideres button:hover { background: var(--prata); --fundo: var(--prata) !important; color: var(--tinta); --texto3: var(--tinta); }
   .lideres-meta { font-weight: 560; }
   .lideres-meta b { margin-left: 12px; }
@@ -511,5 +516,35 @@
     .recebidos > li > .icone { width: 40px; }
     .recebidos > li > :nth-child(3) { grid-column: 2; justify-self: start; }
     .leitores { grid-template-columns: minmax(0, 1fr); }
+  }
+}
+
+@layer tela {
+  .ficha { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 22px; margin: 0; }
+  .ficha .toda { grid-column: 1 / -1; }
+  .ficha dt { color: var(--texto3); font-size: 14px; }
+  .ficha dd { margin: 2px 0 0; font-weight: 620; overflow-wrap: anywhere; }
+  .ficha dd small { display: block; color: var(--texto3); font-weight: 400; }
+}
+
+@layer tela {
+  .uso { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 14px; }
+  .uso meter { grid-column: 1 / -1; width: 100%; height: 10px; appearance: none; border: 0; background: var(--n3); }
+  .uso meter::-webkit-meter-inner-element { display: block; }
+  .uso meter::-webkit-meter-bar { height: 10px; border: 0; border-radius: 0; background: var(--n3); }
+  .uso meter::-webkit-meter-optimum-value { background: var(--verdete); }
+  .uso meter::-webkit-meter-suboptimum-value { background: var(--cobre); }
+}
+
+@layer tela {
+  /* nome e contato encolhem até a maior palavra caber no cartão */
+  .contato { container-type: inline-size; }
+  .contato > header h2 { font-size: clamp(20px, min(4.1vw, (100cqw - 100px - clamp(84px, 10.5vw, 170px)) / (var(--letras, 8) * 0.74)), 76px); }
+  .contato-quem strong { font-size: clamp(16px, min(3.1vw, (100cqw - 300px) / (var(--letras, 15) * 0.66)), 54px); white-space: normal; overflow-wrap: anywhere; }
+  @container (max-width: 720px) {
+    .contato > header { row-gap: 20px; }
+    .contato-quem, .contato-passo { grid-column: 1 / -1; }
+    .contato-passo { justify-items: start; }
+    .contato-quem strong { font-size: clamp(15px, (100cqw - 80px) / (var(--letras, 15) * 0.66), 38px); }
   }
 }
