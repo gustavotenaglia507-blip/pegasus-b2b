@@ -1,0 +1,102 @@
+@layer kit {
+  .casca { min-height: 100dvh; padding-left: var(--asa); }
+  .tela { max-width: calc(var(--largura) + 2 * var(--margem)); padding: 0 var(--margem) 90px; }
+
+  .abertura { display: grid; grid-template-columns: minmax(340px, 1fr) minmax(0, auto); align-items: end; gap: 18px 32px; margin: 44px 0 34px; }
+  .abertura-nome { grid-column: 1 / -1; display: flex; align-items: center; gap: clamp(14px, 1.8vw, 28px); min-width: 0; }
+  .abertura-nome .icone { width: clamp(46px, 6.1vw, 100px); height: auto; aspect-ratio: 1; color: var(--pigmento); }
+  .abertura h1 { min-width: 0; font-size: clamp(42px, 0.6rem + 5.9vw, 112px); font-weight: 800; font-stretch: 122%; letter-spacing: -0.045em; line-height: 0.86; text-wrap: balance; }
+  .frase { max-width: 62ch; color: var(--texto2); font-size: 19px; font-stretch: 108%; line-height: 1.42; }
+  .frase strong { color: var(--texto); font-weight: 740; }
+  .frase .ruim { color: var(--critico); font-weight: 740; }
+  .abertura > .acoes { justify-content: flex-end; }
+  @media (max-width: 860px) { .abertura > .acoes { justify-content: flex-start; } .abertura { grid-template-columns: minmax(0, 1fr); margin: 28px 0 24px; } }
+
+  /* ---------- o menu é uma asa ---------- */
+  .lateral { position: fixed; z-index: 24; inset: 0 auto 0 0; display: flex; flex-direction: column; width: var(--asa); padding: 26px 0 18px 18px; background: var(--n0); }
+  .lateral-topo { display: flex; align-items: center; justify-content: space-between; padding: 0 26px 26px 6px; }
+  .lateral-marca { display: flex; align-items: center; gap: 13px; font-size: 19px; font-weight: 640; font-stretch: 122%; line-height: 18px; }
+  .lateral-marca small { display: block; font-size: 13.5px; font-weight: 330; line-height: 16px; }
+  .lateral-busca { display: grid; place-items: center; width: 42px; height: 42px; color: var(--texto2); }
+  .lateral-busca:hover { color: var(--texto); background: var(--n2); }
+  .lateral nav { flex: 1; min-height: 0; overflow: visible; }
+  .penas { display: grid; gap: 5px; clip-path: inset(0 -60px 0 0 round 124px 0 0 0); }
+  .penas a {
+    --bico: 46px; position: relative; display: flex; align-items: center; gap: 13px; width: calc(100% - 14px - var(--recuo)); height: clamp(40px, 6.2dvh, 54px); padding: 0 30px 0 calc(16px + var(--ombro));
+    background: var(--n2); border-radius: var(--pena); font-size: 17px; font-weight: 620; font-stretch: 104%; white-space: nowrap;
+    transition: width 300ms var(--curva), background-color var(--rapido), color var(--rapido);
+  }
+  .penas a .icone { color: var(--cor, var(--prata)); transition: color var(--rapido); }
+  .penas a:hover { width: calc(100% - 4px - var(--recuo) * 0.6); background: var(--n3); }
+  .penas a[aria-current='page'] { width: calc(100% + 16px); background: var(--cor, var(--prata)); color: var(--tinta); font-weight: 760; }
+  .penas a[aria-current='page'] .icone { color: var(--tinta); }
+  .penas a strong { margin-left: auto; font-weight: 800; }
+  .penas li[data-setor='vendas'] { --cor: var(--aco); }
+  .penas li[data-setor='rh'] { --cor: var(--cobre); }
+
+  .lateral-usuario { position: relative; margin-right: 22px; }
+  .lateral-usuario > button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 12px; width: 100%; padding: 8px 6px; line-height: 1.25; }
+  .lateral-usuario > button:hover { background: var(--n2); }
+  .lateral-usuario > button > span { font-weight: 640; }
+  .lateral-usuario small { display: block; color: var(--texto2); font-size: 14px; font-weight: 400; }
+  .lateral-usuario .medida { grid-column: 1 / -1; margin-top: 9px; }
+  .menu { position: absolute; z-index: 30; left: 0; right: -20px; bottom: calc(100% + 4px); display: grid; gap: 3px; animation: entra-cima 200ms var(--curva); }
+  .menu > * { --bico: 30px; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; background: var(--prata); color: var(--tinta); border-radius: var(--pena); font-weight: 640; }
+  .menu > *:hover { background: var(--cobre); }
+  .topo, .lateral-fundo { display: none; }
+  .pular { position: fixed; z-index: 90; left: 12px; top: -60px; padding: 10px 16px; background: var(--prata); color: var(--tinta); }
+  .pular:focus { top: 12px; }
+
+  .exemplo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-inline: calc(-1 * var(--margem)); padding: 11px var(--margem); background: var(--n2); font-size: 15px; }
+
+  @media (max-width: 1100px) {
+    :root { --asa: 0px; }
+    .topo { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; height: var(--topo); padding-inline: calc(var(--margem) - 10px); background: var(--n0); }
+    .topo button { display: grid; place-items: center; width: 48px; height: 48px; }
+    .topo a { display: flex; }
+    .lateral { z-index: 41; width: min(330px, 90vw); visibility: hidden; translate: -100% 0; transition: translate 280ms var(--curva), visibility 280ms; }
+    .lateral[data-aberta] { visibility: visible; translate: 0 0; }
+    .lateral-fundo { position: fixed; z-index: 40; inset: 0; display: block; background: oklch(0.12 0.006 262 / 0.72); animation: surge 200ms; }
+    .penas a[aria-current='page'] { width: calc(100% - 10px); }
+  }
+
+  /* ---------- busca ---------- */
+  .busca { inset: 0; margin: 9vh auto auto; width: min(780px, calc(100vw - 32px)); background: var(--n1); overflow: hidden; border-radius: 0 0 90px 0 / 0 0 60px 0; }
+  .busca[open] { animation: entra-cima 200ms var(--curva); }
+  .busca-campo { display: flex; align-items: center; gap: 18px; padding: 0 28px; background: var(--prata); color: var(--tinta); }
+  .busca input { width: 100%; height: 96px; background: none; border: 0; font-size: clamp(22px, 4vw, 38px); font-weight: 760; font-stretch: 112%; letter-spacing: -0.03em; outline: none; }
+  .busca input::placeholder { color: color-mix(in oklab, var(--prata) 52%, var(--tinta)); }
+  .busca-lista { max-height: 56vh; overflow-y: auto; padding: 12px 0 26px; }
+  .busca-lista button { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 48px; padding: 6px 60px 6px 28px; font-size: 17px; font-weight: 600; }
+  .busca-lista button .icone { color: var(--texto3); }
+  .busca-lista button small { margin-left: auto; color: var(--texto3); font-size: 15px; font-weight: 400; white-space: nowrap; }
+  .busca-lista button[aria-selected='true'] { background: var(--aco); color: var(--tinta); }
+  .busca-lista button[aria-selected='true'] :is(small, .icone) { color: var(--tinta); }
+
+  /* ---------- a porta é a asa em tamanho de parede ---------- */
+  html:has(.porta) { scrollbar-gutter: auto; }
+  .porta { display: grid; grid-template-columns: clamp(340px, 30vw, 460px) minmax(0, 1fr); min-height: 100dvh; }
+  .porta-lado { display: flex; flex-direction: column; justify-content: space-between; gap: 34px; padding: clamp(24px, 3vw, 44px); }
+  .porta-lado form { display: grid; gap: 18px; }
+  .porta h1 { font-size: clamp(48px, 5vw, 76px); font-weight: 800; font-stretch: 122%; letter-spacing: -0.045em; line-height: 0.86; }
+  .porta form .frase { margin-bottom: 4px; font-size: 17px; }
+  .porta form .botao { justify-content: flex-start; }
+  .parede { display: grid; grid-auto-rows: minmax(118px, 1fr); gap: clamp(8px, 1.6vh, 18px); min-width: 0; padding: clamp(16px, 2.4vh, 28px) 0; clip-path: inset(0 0 0 0 round 46vh 0 0 0); }
+  .parede > * {
+    display: flex; align-items: center; gap: clamp(16px, 2.4vw, 40px); min-width: 0; width: calc(100% - var(--recuo)); padding: 0 8vw 0 calc(var(--ombro) + 34px);
+    background: var(--cor); color: var(--tinta); border-radius: 0 0 14vw 0 / 0 0 100% 0; text-align: left;
+    animation: abre-pena 700ms var(--curva) backwards; animation-delay: calc(var(--i) * 70ms); transition: width 340ms var(--curva), background-color var(--calmo);
+  }
+  @keyframes abre-pena { from { translate: -40% 0; opacity: 0; } }
+  .parede button:hover:not(:disabled) { width: 100%; background: white; }
+  .parede .icone { width: clamp(44px, 9vh, 96px); height: auto; }
+  .parede strong { display: block; margin-bottom: 14px; font-size: clamp(28px, 4.6vw, 72px); font-weight: 800; font-stretch: 120%; letter-spacing: -0.055em; line-height: 0.9; }
+  .parede span { min-width: 0; font-size: clamp(15px, 1.3vw, 19px); font-weight: 560; line-height: 1.3; }
+  .parede > :nth-child(5) { background: var(--n2); color: var(--texto); }
+  .parede > button:nth-child(5):hover:not(:disabled) { color: var(--tinta); }
+  @media (max-width: 900px) {
+    .porta { grid-template-columns: minmax(0, 1fr); }
+    .parede { grid-auto-rows: 104px; clip-path: none; padding-bottom: 40px; }
+    .parede > * { padding-left: 22px; border-radius: 0 0 90px 0 / 0 0 100% 0; }
+  }
+}
