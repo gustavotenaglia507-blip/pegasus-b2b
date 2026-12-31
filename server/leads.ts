@@ -1,5 +1,5 @@
 import { CADENCIA_PADRAO, type Canal, ETAPAS_LEAD, type EtapaLead, type Passo, RESULTADOS, UFS, preencher } from '../shared/comercial.ts'
-import { type Data, agora, diferenca, hoje, proximoUtil, somar } from '../shared/datas.ts'
+import { type Data, agora, diferenca, hoje, proximoUtil, somar, somarUteis } from '../shared/datas.ts'
 import { ehCelular, foneBonito, lerCnpj, lerFone, plural, primeiroNome, semAcento } from '../shared/numeros.ts'
 import { type Valor, atualizar, inserir, lista, numero, rodar, todos, um } from './bd.ts'
 import { PEDIU, chegadasDe, respostaPara } from './formulario.ts'
@@ -37,6 +37,7 @@ export type Lead = {
   mexido_em: string
 }
 const SQL = 'select l.*, p.nome as dono from leads l left join pessoas p on p.id = l.dono_id'
+const SEM_EMAIL = "exists(select 1 from email_nao x where x.email = lower(trim(l.email)))"
 const ETAPAS = ETAPAS_LEAD.map((e) => e.id) as unknown as readonly EtapaLead[]
 export const cadencia = (): Passo[] => JSON.parse(um<{ cadencia: string }>('select cadencia from empresa')?.cadencia ?? 'null') ?? CADENCIA_PADRAO
 const nomeEmpresa = () => um<{ nome: string }>('select nome from empresa')?.nome ?? ''
@@ -189,6 +190,7 @@ export const consultas = {
     return {
       ...l,
       reuniao: proximaReuniao(l.id),
+      sem_email: numero(`select ${SEM_EMAIL} from leads l where l.id = ?`, l.id) === 1,
       chegadas: chegadasDe(l.id),
       historia: todos<{ id: number; tipo: string; resultado: string; texto: string; em: string; quem: string; pontos: number }>('select a.id, a.tipo, a.resultado, a.texto, a.em, a.pontos, p.nome as quem from atividades a join pessoas p on p.id = a.pessoa_id where a.lead_id = ? order by a.em desc, a.id desc limit 60', l.id),
       negocios: todos<{ id: number; titulo: string; valor: number; etapa: string; situacao: string }>(`select id, titulo, valor, etapa, situacao from negocios where lead_id = ? and dono_id in (${lista(ctx.vejo)}) order by id desc`, l.id),
@@ -202,7 +204,7 @@ export const consultas = {
     const empresa = nomeEmpresa()
     const base = hoje()
     // pediu contato pelo formulário e ninguém respondeu ainda: passa na frente de todos
-    const fila = todos<Lead & { pediu: string | null }>(`${SQL.replace('l.*,', `l.*, ${PEDIU} as pediu,`)} where ${onde} and l.etapa in ('novo','contato','qualificado') and l.proximo_em <= ? order by pediu is null, pediu, l.combinado desc, l.proximo_em, l.etapa = 'qualificado' desc, l.passo desc, l.id limit 120`, base).map((l) => {
+    const fila = todos<Lead & { pediu: string | null; sem_email: number }>(`${SQL.replace('l.*,', `l.*, ${PEDIU} as pediu, ${SEM_EMAIL} as sem_email,`)} where ${onde} and l.etapa in ('novo','contato','qualificado') and l.proximo_em <= ? order by pediu is null, pediu, l.combinado desc, l.proximo_em, l.etapa = 'qualificado' desc, l.passo desc, l.id limit 120`, base).map((l) => {
       const passo = passos[Math.min(l.passo, passos.length - 1)]
       const fala = l.pediu ? respostaPara(l.id) : l.combinado ? 'Oi, {contato}. {eu}, da {empresa}. Combinamos de falar hoje. Pode ser agora?' : passo.texto
       return { ...l, canal: canalPossivel(l.pediu ? 'whatsapp' : passo.canal, l), celular: ehCelular(l.telefone), atraso: diferenca(l.proximo_em!, base), fala: preencher(fala, { contato: primeiroNome(l.contato), eu: primeiroNome(ctx.eu.nome), empresa, cliente: l.empresa, segmento: l.segmento.toLowerCase(), cidade: l.cidade }) }
@@ -224,6 +226,16 @@ export const consultas = {
   },
 }
 
+/** Mandou e-mail: a pessoa ainda vai ler. Vai para o próximo passo da cadência; no último, espera três dias em vez de sair da fila. */
+export function emailSaiu(ctx: Ctx, id: number): string {
+  const l = abrir(ctx, id)
+  if (l.etapa === 'negocio' || l.etapa === 'descartado') return ''
+  const base = hoje()
+  const proximo = l.combinado || l.etapa === 'qualificado' ? undefined : cadencia()[l.passo + 1]
+  const dia = proximo ? proximoUtil(somar(base, Math.max(1, proximo.espera))) : somarUteis(base, 3)
+  editar(ctx, l, { etapa: l.etapa === 'novo' ? 'contato' : l.etapa, proximo_em: dia, ...(proximo && { passo: l.passo + 1 }) })
+  return `Volta em ${plural(diferenca(base, dia), 'dia', 'dias')}`
+}
 const editar = (ctx: Ctx, l: Lead, m: Record<string, Valor>) => atualizar('leads', l.id, { ...m, mexido_em: agora() })
 export const acoes = {
   'lead.criar': (ctx: Ctx, a: { lead: Entrada; para?: unknown }) => guardar(ctx, [campos(a.lead)], a.para, 'Cadastro'),

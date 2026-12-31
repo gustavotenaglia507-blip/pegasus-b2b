@@ -93,6 +93,20 @@ create table if not exists chegadas (
 );
 create index if not exists chegadas_lead on chegadas(lead_id, em);
 create index if not exists chegadas_dono on chegadas(dono_id);
+-- e-mails que saíram pelo sistema, e os endereços que pediram para parar
+create table if not exists emails (
+  id integer primary key,
+  lead_id integer references leads(id) on delete set null,
+  pessoa_id integer not null references pessoas(id),
+  de text not null default '',
+  para text not null,
+  assunto text not null,
+  frio integer not null,
+  em text not null
+);
+create index if not exists emails_em on emails(em);
+create table if not exists contas_email (pessoa_id integer primary key references pessoas(id) on delete cascade, email text not null, token text not null, em text not null);
+create table if not exists email_nao (email text primary key, pessoa_id integer not null references pessoas(id), em text not null);
 create table if not exists propostas (
   id integer primary key,
   negocio_id integer not null references negocios(id) on delete cascade,
@@ -111,6 +125,7 @@ create index if not exists propostas_negocio on propostas(negocio_id)`)
   const tem = (bd.prepare('pragma table_info(chegadas)').all() as { name: string }[]).map((c) => c.name)
   if (!tem.includes('respostas')) bd.exec("alter table chegadas add column respostas text not null default '[]'")
   if (!tem.includes('formulario_id')) bd.exec('alter table chegadas add column formulario_id integer')
+  if (!(bd.prepare('pragma table_info(emails)').all() as { name: string }[]).some((c) => c.name === 'de')) bd.exec("alter table emails add column de text not null default ''")
   bd.exec('create index if not exists chegadas_formulario on chegadas(formulario_id, em)')
   return { nome, arquivo, bd, prontas: new Map(), dentro: false }
 }
@@ -178,6 +193,6 @@ export function copiar(nome: string) {
 export function esvaziar() {
   const { bd } = banco()
   bd.exec('pragma foreign_keys = off')
-  for (const t of ['ajustes', 'formularios', 'chegadas', 'comissoes', 'reunioes', 'voltas', 'propostas', 'peg_gastos', 'uso', 'peg_falas', 'peg_conversas', 'entregas', 'avisos', 'conquistas', 'missoes', 'atividades', 'negocios', 'leads', 'sessoes', 'historico', 'pessoas', 'cargos', 'empresa']) bd.exec(`delete from ${t}`)
+  for (const t of ['emails', 'contas_email', 'email_nao', 'ajustes', 'formularios', 'chegadas', 'comissoes', 'reunioes', 'voltas', 'propostas', 'peg_gastos', 'uso', 'peg_falas', 'peg_conversas', 'entregas', 'avisos', 'conquistas', 'missoes', 'atividades', 'negocios', 'leads', 'sessoes', 'historico', 'pessoas', 'cargos', 'empresa']) bd.exec(`delete from ${t}`)
   bd.exec('pragma foreign_keys = on')
 }

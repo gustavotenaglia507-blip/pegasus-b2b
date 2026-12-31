@@ -8,6 +8,7 @@ import { useEu } from '../kit/eu.tsx'
 import { Abertura, Bloco, Caixa, Campo, EscolhaPessoa, Pronto, Rosto, Vazio, abrirLinha, useParam } from '../kit/pecas.tsx'
 import { saiu } from '../kit/retorno.ts'
 import { Icone, type NomeIcone, iconeDoRamo } from '../marca/icone.tsx'
+import { Escrever, useCorreio } from './escrever.tsx'
 import { LeadAberto } from './leads.tsx'
 
 const DESENHO: Record<MotivoVolta, NomeIcone> = { acompanhar: 'conversou', indicacao: 'reconhecimento', vender: 'negocio', renovar: 'repetir' }
@@ -18,6 +19,7 @@ export default function Clientes() {
   const [pessoa, setPessoa] = useParam('pessoa')
   const [aberto, setAberto] = useParam('lead')
   const [t, setT] = useState('')
+  const [carta, setCarta] = useState<V | null>(null)
   const [lembrar, setLembrar] = useState<{ id: number; empresa: string } | null>(null)
   const q = useVer('clientes', { pessoa: pessoa ? Number(pessoa) : null, busca: t })
   const d = q.data
@@ -32,7 +34,7 @@ export default function Clientes() {
           <div className="bloco"><Vazio icone="qualificado" titulo="Nenhum cliente ainda">Depois da primeira venda, o sistema lembra de ver se deu certo, pedir indicação e vender de novo.</Vazio></div>
         ) : (
           <>
-            {d.fazer.length > 0 && <ul className="voltas" data-setor="vendas">{d.fazer.slice(0, 12).map((v) => <Volta key={v.id} v={v} gere={eu.gere} base={d.hoje} abrir={setAberto} />)}</ul>}
+            {d.fazer.length > 0 && <ul className="voltas" data-setor="vendas">{d.fazer.slice(0, 12).map((v) => <Volta key={v.id} v={v} gere={eu.gere} base={d.hoje} abrir={setAberto} escrever={() => setCarta(v)} />)}</ul>}
             {d.fazer.length > 12 && <p className="q" style={{ margin: '-18px 0 34px' }}>Mais {d.paraFazer - 12} depois destes.</p>}
             <div className="colunas duas">
               <div>
@@ -62,11 +64,13 @@ export default function Clientes() {
         )}
       </Pronto>
       <LeadAberto id={aberto ? Number(aberto) : null} aoFechar={() => setAberto(null)} />
+      <Escrever para={carta && { id: carta.lead_id, empresa: carta.empresa, contato: carta.contato, email: carta.email }} texto={carta?.fala} volta={carta?.id} aoFechar={() => setCarta(null)} />
       <Lembrar c={lembrar} aoFechar={() => setLembrar(null)} />
     </>
   )
 }
-function Volta({ v, gere, base, abrir }: { v: V; gere: boolean; base: string; abrir: (id: number) => void }) {
+function Volta({ v, gere, base, abrir, escrever }: { v: V; gere: boolean; base: string; abrir: (id: number) => void; escrever: () => void }) {
+  const correio = useCorreio()
   const feito = useFazer('cliente.feito')
   const adiar = useFazer('cliente.adiar')
   const tirar = useFazer('cliente.tirar')
@@ -81,7 +85,8 @@ function Volta({ v, gere, base, abrir }: { v: V; gere: boolean; base: string; ab
       <div className="acoes">
         {f && ehCelular(f) && <a className="botao principal menor" target="_blank" rel="noreferrer" href={`https://wa.me/55${f}?text=${encodeURIComponent(v.fala)}`} onClick={() => sair('whatsapp')}><Icone nome="whatsapp" t={15} />WhatsApp</a>}
         {f && <a className="botao menor" href={`tel:+55${f}`} onClick={() => sair('ligacao')}><Icone nome="ligacao" t={15} />Ligar</a>}
-        {!f && v.email && <a className="botao menor" href={`mailto:${v.email}?body=${encodeURIComponent(v.fala)}`} onClick={() => sair('email')}><Icone nome="email" t={15} />E-mail</a>}
+        {v.email && correio?.ligado && <button type="button" className="botao menor" onClick={escrever}><Icone nome="email" t={15} />E-mail</button>}
+        {!f && v.email && !correio?.ligado && <a className="botao menor" href={`mailto:${v.email}?body=${encodeURIComponent(v.fala)}`} onClick={() => sair('email')}><Icone nome="email" t={15} />E-mail</a>}
         <button type="button" className="botao menor" disabled={indo} onClick={() => feito.rodar({ id: v.id, resultado: 'conversou' })}>Já falei</button>
         <button type="button" className="botao limpo menor" disabled={indo} onClick={() => adiar.rodar({ id: v.id, em: proximoUtil(somar(hoje(), 7)) })}>Adiar 7 dias</button>
         <button type="button" className="botao limpo menor" disabled={indo} aria-label={`Tirar ${v.empresa} da lista`} title="Tirar da lista" onClick={() => tirar.rodar({ id: v.id })}><Icone nome="descartado" t={14} /></button>

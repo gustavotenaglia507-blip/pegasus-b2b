@@ -282,6 +282,10 @@
   .sugestoes :is(button:hover, button:focus-visible) { background: var(--aco); }
   .sugestoes .q { padding: 11px 14px; color: inherit; }
   .garimpo-alvo { scroll-margin-top: 24px; }
+  .contato > .opcoes + .campo { margin: 16px 0 10px; }
+  .carta-pe { margin-top: 12px; display: grid; gap: 6px; justify-items: start; }
+  .carta-pe .botao.limpo, .bloco .botao.limpo.menor { padding-left: 0; }
+  .entrada.carta { min-height: 220px; }
   .escolhidas { margin-top: -12px; }
   .escolhidas button { gap: 12px; }
 

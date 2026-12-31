@@ -60,7 +60,11 @@ Com `PEGASUS_WEB=1`, quem abre o endereço vê a página da marca (`public/site`
 - O Pégaso, assistente no canto da tela, só usa a internet se houver `DEEPSEEK_API_KEY` no arquivo `.env` da pasta do projeto (fora do Git, sem criptografia). Aí a pergunta digitada vai ao DeepSeek, na China, junto com ramo, cidade, etapa, datas, valores, pontos, contatos e vendas de cada pessoa e motivos de perda. Nomes de empresa, de contato e da equipe e as anotações vão como códigos; telefone e e-mail não vão. As conversas ficam guardadas no banco, e cada pessoa só vê as suas. Sem a chave, ele entende pedidos diretos e nada sai.
 - Nada mais. Os dados ficam em `dados/pegasus-b2b.db`, neste computador. Guarde uma cópia da pasta `dados`.
 
-WhatsApp, e-mail e ligação abrem no aplicativo da pessoa, com o texto pronto. O sistema nunca envia nada sozinho.
+WhatsApp e ligação abrem no aplicativo da pessoa, com o texto pronto. O sistema nunca envia nada sozinho.
+
+O e-mail também, até a pessoa clicar em **Conectar meu Gmail**, em Conta e empresa. Aí ele sai de dentro do sistema, um por clique, pela conta de cada um, com uma linha no fim dizendo como parar de receber. A permissão pedida ao Google é só a de enviar. Quem nunca respondeu conta em um limite diário, e endereço que pediu para parar fica bloqueado. No exemplo, nada é enviado (`server/google.ts` e `server/correio.ts`).
+
+Para o botão aparecer, quem instala registra o Pegasus uma vez no Google Cloud (Gmail API ligada, cliente OAuth do tipo Aplicativo da Web, retorno `http://localhost:5100/api/google/volta` ou o endereço da hospedagem) e põe `GOOGLE_CLIENTE_ID` e `GOOGLE_CLIENTE_SEGREDO` no `.env`. A autorização de cada pessoa fica cifrada no banco; a chave é `PEGASUS_SEGREDO` ou o arquivo `dados/chave-email`. Na hospedagem, defina também `PEGASUS_ENDERECO` (`https://...`).
 
 ## Outros computadores da rede
 

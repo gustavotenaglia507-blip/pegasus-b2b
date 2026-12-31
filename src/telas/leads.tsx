@@ -12,6 +12,7 @@ import { baixarCsv, colunas, lerArquivo, lerCsv } from '../kit/planilha.ts'
 import { Icone, iconeDoRamo } from '../marca/icone.tsx'
 import { type Saida, saiu } from '../kit/retorno.ts'
 import { BotaoReuniao } from './agenda.tsx'
+import { Bloqueio, Escrever, useCorreio } from './escrever.tsx'
 import { Historia } from './historia.tsx'
 
 export function Etapa({ etapa }: { etapa: EtapaLead }) {
@@ -302,7 +303,7 @@ export function LeadAberto({ id, aoFechar }: { id: number | null; aoFechar: () =
         <>
           <section>
             <div className="acoes" style={{ marginBottom: 18 }}><Etapa etapa={l.etapa} />{l.motivo && <span className="apoio">{l.motivo}</span>}</div>
-            <Contatos l={l} de={l.etapa === 'negocio' ? (() => { const n = l.negocios.find((x) => x.situacao === 'aberto'); return n && { tipo: 'negocio' as const, id: n.id, lead: l.id, empresa: l.empresa } })() : l.etapa === 'descartado' ? undefined : { tipo: 'lead', id: l.id, lead: l.id, empresa: l.empresa }} />
+            <Contatos l={l} carta={{ id: l.id, empresa: l.empresa, contato: l.contato, email: l.email, bloqueado: l.sem_email, fora: l.etapa === 'descartado' }} de={l.etapa === 'negocio' ? (() => { const n = l.negocios.find((x) => x.situacao === 'aberto'); return n && { tipo: 'negocio' as const, id: n.id, lead: l.id, empresa: l.empresa } })() : l.etapa === 'descartado' ? undefined : { tipo: 'lead', id: l.id, lead: l.id, empresa: l.empresa }} />
             {l.etapa !== 'descartado' && <div style={{ marginTop: 14 }}><BotaoReuniao lead={l} proxima={l.reuniao} /></div>}
             <dl className="fatos" style={{ marginTop: 18 }}>
               <div><dt>Contato</dt><dd>{[l.contato, l.contato_cargo].filter(Boolean).join(', ') || 'Não informado'}</dd></div>
@@ -344,18 +345,24 @@ export function LeadAberto({ id, aoFechar }: { id: number | null; aoFechar: () =
   )
 }
 /** Os caminhos para falar com a empresa. Nada é enviado sozinho. */
-export function Contatos({ l, de }: { l: Pick<Lead, 'telefone' | 'email' | 'site'>; de?: Omit<Saida, 'em' | 'canal'> }) {
+export function Contatos({ l, de, carta }: { l: Pick<Lead, 'telefone' | 'email' | 'site'>; de?: Omit<Saida, 'em' | 'canal'>; carta?: { id: number; empresa: string; contato: string; email: string; bloqueado: boolean; fora: boolean } }) {
+  const correio = useCorreio()
+  const [escrevendo, setEscrevendo] = useState(false)
   const sair = (canal: Canal) => () => { if (de) saiu({ ...de, canal }) }
   const f = lerFone(l.telefone)
   const site = l.site && (/^https?:\/\//.test(l.site) ? l.site : `https://${l.site}`)
   if (!f && !l.email && !site) return <p className="apoio">Sem telefone nem e-mail. Edite para completar.</p>
   return (
+    <>
     <div className="acoes">
       {f && <a className="botao" href={`tel:+55${f}`} onClick={sair('ligacao')}><Icone nome="ligacao" t={18} />{l.telefone}</a>}
       {f && ehCelular(f) && <a className="botao" href={`https://wa.me/55${f}`} target="_blank" rel="noreferrer" onClick={sair('whatsapp')}><Icone nome="whatsapp" t={18} />WhatsApp</a>}
-      {l.email && <a className="botao" href={`mailto:${l.email}`} onClick={sair('email')}><Icone nome="email" t={18} />E-mail</a>}
+      {l.email && !carta?.bloqueado && (carta && correio?.ligado && !carta.fora ? <button type="button" className="botao" onClick={() => setEscrevendo(true)}><Icone nome="email" t={18} />E-mail</button> : <a className="botao" href={`mailto:${l.email}`} onClick={sair('email')}><Icone nome="email" t={18} />E-mail</a>)}
       {site && <a className="botao" href={site} target="_blank" rel="noreferrer"><Icone nome="site" t={18} />Site</a>}
     </div>
+    {carta && !!l.email && <div style={{ marginTop: 8 }}><Bloqueio lead={carta.id} bloqueado={carta.bloqueado} /></div>}
+    {carta && <Escrever para={escrevendo ? carta : null} aoFechar={() => setEscrevendo(false)} />}
+    </>
   )
 }
 export function NovoNegocio({ aberto, lead, aoFechar, aoCriar }: { aberto: boolean; lead: { id: number; empresa: string }; aoFechar: () => void; aoCriar?: (id: number) => void }) {

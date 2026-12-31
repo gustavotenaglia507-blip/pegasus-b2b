@@ -14,6 +14,8 @@ import { chegaram, soltarAvisos, ultimaEntrega } from './avisos.ts'
 import { RAIZ, WEB, copiar, noBanco, numero, temEsquema, todos, transacao, um } from './bd.ts'
 import { abrirTodas, criar, emCada, entrarWeb, lerCracha, procurar } from './empresas.ts'
 import { abertoCom, publico, receber } from './formulario.ts'
+import { MOTIVOS } from '../shared/email.ts'
+import { VOLTA, comecar as comecarGoogle, terminar } from './google.ts'
 import { completarCelulares } from './leads.ts'
 import { acoes, consultas, fora } from './registro.ts'
 import { comecar, semear } from './semente.ts'
@@ -222,6 +224,30 @@ app.get('/api/vivo', (c) =>
     fim()
   }),
 )
+// ---------- conectar o Gmail: vai ao Google e volta, sempre para a mesma pessoa ----------
+const naEmpresa = (gmail: string) => `/empresa?gmail=${gmail}`
+const motivoDe = (e: Falha) => Object.entries(MOTIVOS).find(([, t]) => t === e.message)?.[0] ?? 'falhou'
+app.get('/api/google/conectar', (c) => {
+  try {
+    travar(c.var.ctx, 'google')
+    if (ehExemplo()) throw new Falha(MOTIVOS.exemplo, 409)
+    return c.redirect(comecarGoogle(c.var.ctx, WEB && process.env.PEGASUS_ENDERECO ? process.env.PEGASUS_ENDERECO : new URL(c.req.url).origin))
+  } catch (e) {
+    if (!(e instanceof Falha)) throw e
+    return c.redirect(naEmpresa(motivoDe(e)))
+  }
+})
+app.get(VOLTA, async (c) => {
+  try {
+    travar(c.var.ctx, 'google')
+    await terminar(c.var.ctx, { code: c.req.query('code'), state: c.req.query('state'), error: c.req.query('error') })
+    contar({ tipo: 'mudou' }, [c.var.ctx.eu.id])
+    return c.redirect(naEmpresa('ok'))
+  } catch (e) {
+    if (!(e instanceof Falha)) throw e
+    return c.redirect(naEmpresa(motivoDe(e)))
+  }
+})
 app.all('/api/*', () => {
   throw new Falha('Endereço desconhecido', 404)
 })

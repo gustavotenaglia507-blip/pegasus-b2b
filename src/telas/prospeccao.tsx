@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useState } from 'react'
 import { CANAIS, type Canal, type Passo, RESULTADOS, type Resultado, nomeCanal } from '../../shared/comercial.ts'
 import { diaFalado, haQuanto, hoje, proximoUtil, somar, somarUteis } from '../../shared/datas.ts'
+import { assuntoPadrao } from '../../shared/email.ts'
 import type { Molde } from '../../shared/filtros.ts'
 import { inteiro, lerFone, plural, porcento } from '../../shared/numeros.ts'
 import { type Resposta, useFazer, useVer } from '../kit/api.ts'
@@ -12,6 +13,7 @@ import { Abas, Abertura, Bloco, Campo, EscolhaPessoa, Numero, Opcoes, Pena, Pron
 import { Icone, type NomeIcone, iconeDoRamo } from '../marca/icone.tsx'
 import { jaRegistrou, saiu } from '../kit/retorno.ts'
 import { BotaoReuniao } from './agenda.tsx'
+import { Bloqueio, PeDoEmail, useCorreio, useMandar } from './escrever.tsx'
 import { Garimpo } from './garimpo.tsx'
 import { Gemeos } from './gemeos.tsx'
 import { Historia } from './historia.tsx'
@@ -106,6 +108,11 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
   const [r, setR] = useState<Resultado | null>(null)
   const [texto, setTexto] = useState('')
   const [volta, setVolta] = useState(somarUteis(hoje(), 2))
+  const [assunto, setAssunto] = useState(assuntoPadrao(l.empresa, !!l.pediu))
+  const correio = useCorreio()
+  const { mandar, indo: mandando } = useMandar(() => aoFim(false))
+  // ligada a conta, o e-mail sai daqui mesmo; sem ela, abre o programa do computador
+  const daqui = canal === 'email' && !!l.email && !!correio?.ligado
   const fone = lerFone(l.telefone)
   const fazer = useFazer('lead.contato', () => { jaRegistrou('lead', l.id); aoFim(r === 'interessado') })
   const registrar = (x: Resultado) => fazer.rodar({ id: l.id, canal, resultado: x, texto, ...((x === 'conversou' || x === 'interessado') && { voltar_em: volta }) })
@@ -124,7 +131,7 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
   })
-  const rota = canal === 'ligacao' ? (fone ? `tel:+55${fone}` : '') : canal === 'whatsapp' ? (fone ? `https://wa.me/55${fone}?text=${encodeURIComponent(fala)}` : '') : l.email ? `mailto:${l.email}?subject=${encodeURIComponent(l.pediu ? 'Recebi seu pedido de contato' : `${l.empresa}, uma ideia rápida`)}&body=${encodeURIComponent(fala)}` : ''
+  const rota = canal === 'ligacao' ? (fone ? `tel:+55${fone}` : '') : canal === 'whatsapp' ? (fone ? `https://wa.me/55${fone}?text=${encodeURIComponent(fala)}` : '') : l.email ? `mailto:${l.email}?subject=${encodeURIComponent(assunto)}&body=${encodeURIComponent(fala)}` : ''
   const passo = Math.min(l.passo, passos.length - 1)
   const um = somarUteis(hoje(), 1)
   const dias = [[um === somar(hoje(), 1) ? 'Amanhã' : 'Próximo dia útil', um], ['Em 2 dias úteis', somarUteis(hoje(), 2)], ['Em uma semana', proximoUtil(somar(hoje(), 7))], ['Em um mês', proximoUtil(somar(hoje(), 30))]].filter(([, dia], i, l) => l.findIndex((o) => o[1] === dia) === i)
@@ -147,11 +154,13 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
       </header>
       {l.pediu && <Pedido lead={l.id} />}
       <Opcoes larga rotulo="Canal" valor={canal} aoMudar={setCanal} opcoes={CANAIS_ICONE} />
+      {daqui && !l.sem_email && <Campo nome="Assunto"><input className="entrada" maxLength={150} value={assunto} onChange={(e) => setAssunto(e.target.value)} /></Campo>}
       <textarea className="entrada fala" aria-label="O que dizer" value={fala} onChange={(e) => setFala(e.target.value)} />
       <div className="acoes">
-        {rota ? <a className="botao principal alto" href={rota} onClick={() => saiu({ tipo: 'lead', id: l.id, lead: l.id, empresa: l.empresa, canal })} target={canal === 'whatsapp' ? '_blank' : undefined} rel="noreferrer"><Icone nome={CANAL_ICONE[canal]} t={24} />{CANAIS.find((c) => c.id === canal)!.verbo}</a> : <button type="button" className="botao alto" disabled>{canal === 'email' ? 'Sem e-mail' : 'Sem telefone'}</button>}
+        {canal === 'email' && l.sem_email ? null : daqui ? <button type="button" className="botao principal alto" disabled={mandando || !fala.trim() || !assunto.trim()} onClick={() => mandar({ lead: l.id, assunto, texto: fala })}><Icone nome="email" t={24} />{mandando ? 'Enviando' : 'Enviar e-mail'}</button> : rota ? <a className="botao principal alto" href={rota} onClick={() => saiu({ tipo: 'lead', id: l.id, lead: l.id, empresa: l.empresa, canal })} target={canal === 'whatsapp' ? '_blank' : undefined} rel="noreferrer"><Icone nome={CANAL_ICONE[canal]} t={24} />{CANAIS.find((c) => c.id === canal)!.verbo}</a> : <button type="button" className="botao alto" disabled>{canal === 'email' ? 'Sem e-mail' : 'Sem telefone'}</button>}
         <button type="button" className="botao alto" onClick={() => navigator.clipboard.writeText(fala).then(() => dizer('Texto copiado'), () => dizer('O navegador não deixou copiar', { mal: true }))}><Icone nome="copiar" t={20} />Copiar texto</button>
       </div>
+      {canal === 'email' && !!l.email && <div className="carta-pe">{!l.sem_email && <PeDoEmail />}<Bloqueio lead={l.id} bloqueado={!!l.sem_email} /></div>}
       <div className="contato-fim">
         <h3>O que aconteceu?</h3>
         <div className="resultados">

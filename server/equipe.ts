@@ -235,6 +235,7 @@ export const acoes = {
     rodar("update avisos set situacao = 'encerrado', proxima_em = null where autor_id = ? and situacao <> 'encerrado'", p.id)
     atualizar('pessoas', p.id, { ativo: 0 })
     rodar('delete from sessoes where pessoa_id = ?', p.id)
+    rodar('delete from contas_email where pessoa_id = ?', p.id)
     ctx.registrar(`Desligou ${p.nome}`)
     return { aviso: `${primeiroNome(p.nome)} saiu da equipe` }
   },

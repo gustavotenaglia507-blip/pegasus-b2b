@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { before, test } from 'node:test'
 import { type Comparavel, type Filtros, type Molde, type Venda, SEM_FILTRO, padroes, parecenca, passa, quantosFiltros } from '../shared/filtros.ts'
 process.env.PEGASUS_DADOS = ':memory:'
@@ -49,6 +50,12 @@ test('o padrão pede dez vendas e não se engana com uma venda de sorte', () => 
 test('os gêmeos saem das vendas que a pessoa pode ver, e o ramo escrito vira código', async () => {
   assert.deepEqual([cnaesDoRamo('Padaria'), cnaesDoRamo('farmacias')], [[4721102, 1091102], [4771701]])
   assert.deepEqual(cnaesDoRamo(''), [])
+  assert.deepEqual([cnaesDoRamo('Moda e vestuário'), cnaesDoRamo('Drogaria'), cnaesDoRamo('Materiais de construção')], [[4781400], [4771701], [4744099, 4744005]])
+  assert.ok(!cnaesDoRamo('Distribuidoras').includes(6612602))
+  // todo código do dicionário precisa existir na lista da Receita, e todo ramo do exemplo precisa virar código
+  const existem = new Set((JSON.parse(readFileSync('shared/atividades.json', 'utf8')) as [number, string][]).map(([id]) => id))
+  for (const x of ['moda', 'distribuidora', 'construção', 'mercado', 'oficina', 'autopeças', 'churrascaria', 'lanchonete', 'confeitaria', 'odonto', 'clínica', 'veterinário', 'barbearia', 'pousada', 'papelaria', 'ótica', 'contador', 'imobiliária', 'transporte', 'móveis']) assert.ok(cnaesDoRamo(x).length && cnaesDoRamo(x).every((c) => existem.has(c)), x)
+  for (const { segmento } of todos<{ segmento: string }>("select distinct segmento from leads where segmento <> ''")) assert.ok(cnaesDoRamo(segmento).length, segmento)
   const d = consultas.gemeos(montar(1)!, {})
   assert.ok(d.padroes.length > 0 && d.padroes.every((p) => p.cnaes.length && p.ganhos >= 3))
   const meus = consultas.gemeos(montar(7)!, {})

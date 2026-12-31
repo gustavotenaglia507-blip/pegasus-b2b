@@ -13,12 +13,21 @@ import { Falha } from './validar.ts'
 
 let atividades: [number, string][] | null = null
 const raiz = (t: string) => semAcento(t).replace(/(oes|aes|es|s)$/, '')
+/** Como as pessoas escrevem o ramo, quando o nome da Receita é outro. */
+const DO_DIA_A_DIA: [RegExp, number[]][] = [
+  [/^(moda|vestuario|roupa|confecc|boutique)/, [4781400]], [/^(distribuidor|atacad)/, [4639701, 4691500, 4693100, 4635499, 4649408]], [/^(material|materiais|loja) de construc|^construc/, [4744099, 4744005]],
+  [/^(supermercado|mercado|mercearia|minimercado)/, [4711302, 4712100]], [/^(farmacia|drogaria)/, [4771701]], [/^(oficina|mecanica|auto center)/, [4520001]], [/^autopeca/, [4530703]],
+  [/^(restaurante|churrascaria)/, [5611201]], [/^(lanchonete|cafeteria)/, [5611203]], [/^(padaria|confeitaria)/, [4721102, 1091102]], [/^(clinica|consultorio) (odonto|dent)|^(dentista|odonto)/, [8630504]], [/^(clinica|consultorio)/, [8630503]], [/^veterin/, [7500100]],
+  [/^(salao|saloes|barbearia|estetica)/, [9602501, 9602502]], [/^(hotel|hoteis|pousada)/, [5510801]], [/^papelaria/, [4761003]], [/^(otica|optica)/, [4774100]], [/^(contabil|contador|escritorio contabil)/, [6920601]], [/^imobiliari/, [6821801, 6821802]], [/^transport/, [4930202]], [/^(moveis|loja de moveis)/, [4754701]],
+]
 /** O ramo escrito no cadastro vira os códigos da Receita. "Padaria", "Padarias" e o nome oficial chegam ao mesmo lugar. */
 export function cnaesDoRamo(ramo: string): number[] {
   const r = raiz(ramo.trim())
   if (r.length < 3) return []
   const comum = RAMOS_COMUNS.find(([n]) => raiz(n) === r)
   if (comum) return comum[1]
+  const falado = DO_DIA_A_DIA.find(([x]) => x.test(semAcento(ramo.trim())))
+  if (falado) return falado[1]
   atividades ??= JSON.parse(readFileSync(join(RAIZ, 'shared', 'atividades.json'), 'utf8')) as [number, string][]
   const igual = atividades.filter(([id, n]) => raiz(nomeRamo(id, n)) === r || raiz(n) === r)
   return (igual.length ? igual : atividades.filter(([, n]) => semAcento(n).includes(r))).slice(0, 6).map(([id]) => id)

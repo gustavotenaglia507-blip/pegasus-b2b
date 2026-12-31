@@ -9,6 +9,7 @@ import { dizer } from '../kit/ditos.tsx'
 import { useEu } from '../kit/eu.tsx'
 import { Abertura, Bloco, Campo, Opcoes, Pronto } from '../kit/pecas.tsx'
 import { Icone } from '../marca/icone.tsx'
+import { ContaDeEmail } from './escrever.tsx'
 import type { Marca as DadosDaMarca } from '../../server/ajustes.ts'
 
 export default function Empresa() {
@@ -38,6 +39,7 @@ export default function Empresa() {
               {d.muda && d.comissao && <Comissao geral={d.comissao.geral} />}
               {d.muda && <Marca m={d.marca} pro={d.pro} />}
               <PlanoEUso />
+              <ContaDeEmail />
               {!eu.empresa.exemplo && (
                 <Bloco titulo="Trocar senha" icone="cadeado">
                   <form className="pilha" onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget; const x = Object.fromEntries(new FormData(f)) as { atual: string; nova: string }; senha.rodar(x, { onSuccess: () => f.reset() }) }}>
