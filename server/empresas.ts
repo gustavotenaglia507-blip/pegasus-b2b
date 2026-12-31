@@ -33,6 +33,8 @@ export const emCada = (f: () => void) => {
     }
   }
 }
+/** A empresa que responde sim, para endereços públicos que não têm crachá. */
+export const procurar = (f: () => boolean) => [...abertas.values()].find((b) => noBanco(b, f)) ?? null
 export function criar(a: Record<string, unknown>): string {
   if (abertas.size >= MAXIMO) throw new Falha('Os cadastros de teste acabaram. Fale com quem enviou o link', 403)
   const email = v.email(a.email)

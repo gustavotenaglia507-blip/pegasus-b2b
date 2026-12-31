@@ -1,19 +1,21 @@
-import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
-import { CANAIS, type Canal, type Passo, RESULTADOS, type Resultado, RAMOS_COMUNS, UFS, nomeCanal } from '../../shared/comercial.ts'
-import { diaFalado, hoje, proximoUtil, somar, somarUteis } from '../../shared/datas.ts'
-import { inteiro, lerFone, plural, porcento, semAcento } from '../../shared/numeros.ts'
-import { type Resposta, buscarFora, cliente, useFazer, useVer } from '../kit/api.ts'
+import { type CSSProperties, useEffect, useState } from 'react'
+import { CANAIS, type Canal, type Passo, RESULTADOS, type Resultado, nomeCanal } from '../../shared/comercial.ts'
+import { diaFalado, haQuanto, hoje, proximoUtil, somar, somarUteis } from '../../shared/datas.ts'
+import type { Molde } from '../../shared/filtros.ts'
+import { inteiro, lerFone, plural, porcento } from '../../shared/numeros.ts'
+import { type Resposta, useFazer, useVer } from '../kit/api.ts'
 import { Link } from 'react-router'
 import { dizer } from '../kit/ditos.tsx'
 import { useEu } from '../kit/eu.tsx'
 import { Barras } from '../kit/graficos.tsx'
 import { Abas, Abertura, Bloco, Campo, EscolhaPessoa, Numero, Opcoes, Pena, Pronto, Rosto, Vazio, useParam } from '../kit/pecas.tsx'
 import { Icone, type NomeIcone, iconeDoRamo } from '../marca/icone.tsx'
-import { Ficha } from './ficha.tsx'
 import { jaRegistrou, saiu } from '../kit/retorno.ts'
 import { BotaoReuniao } from './agenda.tsx'
+import { Garimpo } from './garimpo.tsx'
+import { Gemeos } from './gemeos.tsx'
 import { Historia } from './historia.tsx'
-import { Etapa, NovoNegocio, ParaQuem } from './leads.tsx'
+import { Etapa, NovoNegocio } from './leads.tsx'
 
 type D = Resposta<'fila'>
 type L = D['fila'][number]
@@ -23,6 +25,7 @@ export default function Prospeccao() {
   const [pessoa, setPessoa] = useParam('pessoa')
   const q = useVer('fila', { pessoa: pessoa ? Number(pessoa) : null })
   const d = q.data
+  const [molde, setMolde] = useState<Molde | null>(null)
   return (
     <>
       <Abertura
@@ -32,8 +35,8 @@ export default function Prospeccao() {
       >
         {(!aba || aba === 'numeros') && <EscolhaPessoa valor={pessoa} aoMudar={setPessoa} />}
       </Abertura>
-      <Abas valor={aba || 'fila'} aoMudar={(v) => setAba(v === 'fila' ? null : v)} abas={[{ id: 'fila', nome: 'Fila de hoje', icone: 'ligacao', n: d?.total }, { id: 'empresas', nome: 'Buscar empresas', icone: 'busca' }, { id: 'cadencia', nome: 'Cadência', icone: 'repetir' }, { id: 'numeros', nome: 'Resultados', icone: 'ranking' }]} />
-      {aba === 'empresas' ? <Empresas /> : aba === 'cadencia' ? <Pronto q={q}>{(d) => <Cadencia passos={d.passos} muda={eu.distribui} />}</Pronto> : aba === 'numeros' ? <Pronto q={q}>{(d) => <Resultados d={d} />}</Pronto> : <Pronto q={q} altura={520}>{(d) => <Fila d={d} varios={eu.gere} />}</Pronto>}
+      <Abas valor={aba || 'fila'} aoMudar={(v) => setAba(v === 'fila' ? null : v)} abas={[{ id: 'fila', nome: 'Fila de hoje', icone: 'ligacao', n: d?.total }, { id: 'empresas', nome: 'Buscar empresas', icone: 'busca' }, { id: 'gemeos', nome: 'Clientes gêmeos', icone: 'gemeos' }, { id: 'cadencia', nome: 'Cadência', icone: 'repetir' }, { id: 'numeros', nome: 'Resultados', icone: 'ranking' }]} />
+      {aba === 'empresas' ? <Garimpo key={molde ? JSON.stringify(molde) : 'livre'} molde={molde} largar={() => setMolde(null)} /> : aba === 'gemeos' ? <Gemeos procurar={(m) => { setMolde(m); setAba('empresas') }} /> : aba === 'cadencia' ? <Pronto q={q}>{(d) => <Cadencia passos={d.passos} muda={eu.distribui} />}</Pronto> : aba === 'numeros' ? <Pronto q={q}>{(d) => <Resultados d={d} />}</Pronto> : <Pronto q={q} altura={520}>{(d) => <Fila d={d} varios={eu.gere} />}</Pronto>}
     </>
   )
 }
@@ -76,7 +79,7 @@ function Fila({ d, varios }: { d: D; varios: boolean }) {
                 <button type="button" aria-current={l.id === atual.id || undefined} onClick={() => setId(l.id)}>
                   <Icone nome={CANAL_ICONE[l.canal]} t={20} />
                   <span className="corta">{l.empresa}</span>
-                  <small className={l.atraso > 0 ? 'ruim' : ''}>{l.atraso > 0 ? `${plural(l.atraso, 'dia', 'dias')} de atraso` : l.combinado ? 'Combinado' : nomeCanal[l.canal]}</small>
+                  <small className={l.pediu ? 'pediu' : l.atraso > 0 ? 'ruim' : ''}>{l.pediu ? 'Pediu contato' : l.atraso > 0 ? `${plural(l.atraso, 'dia', 'dias')} de atraso` : l.combinado ? 'Combinado' : nomeCanal[l.canal]}</small>
                   {varios && l.dono && <Rosto nome={l.dono} tamanho={28} />}
                 </button>
               </li>
@@ -121,7 +124,7 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
     addEventListener('keydown', f)
     return () => removeEventListener('keydown', f)
   })
-  const rota = canal === 'ligacao' ? (fone ? `tel:+55${fone}` : '') : canal === 'whatsapp' ? (fone ? `https://wa.me/55${fone}?text=${encodeURIComponent(fala)}` : '') : l.email ? `mailto:${l.email}?subject=${encodeURIComponent(`${l.empresa}, uma ideia rápida`)}&body=${encodeURIComponent(fala)}` : ''
+  const rota = canal === 'ligacao' ? (fone ? `tel:+55${fone}` : '') : canal === 'whatsapp' ? (fone ? `https://wa.me/55${fone}?text=${encodeURIComponent(fala)}` : '') : l.email ? `mailto:${l.email}?subject=${encodeURIComponent(l.pediu ? 'Recebi seu pedido de contato' : `${l.empresa}, uma ideia rápida`)}&body=${encodeURIComponent(fala)}` : ''
   const passo = Math.min(l.passo, passos.length - 1)
   const um = somarUteis(hoje(), 1)
   const dias = [[um === somar(hoje(), 1) ? 'Amanhã' : 'Próximo dia útil', um], ['Em 2 dias úteis', somarUteis(hoje(), 2)], ['Em uma semana', proximoUtil(somar(hoje(), 7))], ['Em um mês', proximoUtil(somar(hoje(), 30))]].filter(([, dia], i, l) => l.findIndex((o) => o[1] === dia) === i)
@@ -139,9 +142,10 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
         </p>
         <div className="contato-passo">
           <div className="passos" aria-hidden="true">{passos.map((_, i) => <i key={i} data-ok={i < passo || undefined} data-aqui={i === passo || undefined} />)}</div>
-          <span>{l.combinado ? 'Conversa combinada' : `Passo ${passo + 1} de ${passos.length}`}</span>
+          <span>{l.pediu ? 'Pediu contato' : l.combinado ? 'Conversa combinada' : `Passo ${passo + 1} de ${passos.length}`}</span>
         </div>
       </header>
+      {l.pediu && <Pedido lead={l.id} />}
       <Opcoes larga rotulo="Canal" valor={canal} aoMudar={setCanal} opcoes={CANAIS_ICONE} />
       <textarea className="entrada fala" aria-label="O que dizer" value={fala} onChange={(e) => setFala(e.target.value)} />
       <div className="acoes">
@@ -177,6 +181,14 @@ function Contato({ l, passos, aoFim }: { l: L; passos: Passo[]; aoFim: (interess
       </div>
     </article>
   )
+}
+function Pedido({ lead }: { lead: number }) {
+  const q = useVer('lead', { id: lead })
+  const c = q.data?.id === lead ? q.data.chegadas[0] : undefined
+  if (!c) return null
+  // quem já estava no banco pode ter deixado outro telefone
+  const outro = [c.nome, c.telefone, c.email].filter(Boolean).join(', ')
+  return <div className="contato-pedido"><strong>Pediu contato {haQuanto(c.em)}, por {c.canal}</strong><p>{outro}</p>{c.respostas.map((r, i) => <p key={i}><b>{r.p}</b> {r.r}</p>)}{c.mensagem && <p>{c.mensagem}</p>}</div>
 }
 const CANAIS_ICONE = CANAIS.map((c) => ({ id: c.id, nome: c.nome, icone: CANAL_ICONE[c.id] }))
 function Ao_lado({ l }: { l: L }) {
@@ -253,183 +265,5 @@ function Cadencia({ passos, muda }: { passos: Passo[]; muda: boolean }) {
       </ol>
       {muda && <div className="acoes" style={{ marginTop: 16 }}><button type="button" className="botao principal" disabled={!mudou || salvar.indo} onClick={() => salvar.rodar({ passos: l })}>Salvar cadência</button><button type="button" className="botao" disabled={l.length >= 10} onClick={() => setL([...l, { espera: 3, canal: 'ligacao', texto: '' }])}><Icone nome="mais" t={15} />Novo passo</button></div>}
     </>
-  )
-}
-
-type Achadas = Awaited<ReturnType<typeof buscarFora<'empresas.buscar'>>>
-type Lista = [number, string, string][]
-let listas: Promise<{ cidades: Lista; ramos: [number, string][] }> | null = null
-const carregarListas = () => (listas ??= Promise.all([import('../../shared/cidades.json'), import('../../shared/atividades.json')]).then(([c, a]) => ({ cidades: c.default as unknown as Lista, ramos: a.default as unknown as [number, string][] })))
-
-/** Empresas reais e ativas dos dados abertos do CNPJ, por ramo e lugar. */
-function Empresas() {
-  const [ls, setLs] = useState<{ cidades: Lista; ramos: [number, string][] } | null>(null)
-  const [ramos, setRamos] = useState<{ id: string; nome: string; ids: number[] }[]>([])
-  const [t, setT] = useState('')
-  const [uf, setUf] = useState('SP')
-  const [cidade, setCidade] = useState('')
-  const [so, setSo] = useState({ celular: false, email: false, semMei: false, novas: true })
-  const [l, setL] = useState<Achadas['empresas'] | null>(null)
-  const [cursor, setCursor] = useState<string | null>(null)
-  const [lidas, setLidas] = useState(0)
-  const [falta, setFalta] = useState<number | null>(null)
-  const [indo, setIndo] = useState(false)
-  const [sel, setSel] = useState<Set<string>>(new Set())
-  const [para, setPara] = useState('roda')
-  const plano = useVer('plano').data
-  const [fonte, setFonte] = useState<'aberta' | 'casa'>('aberta')
-  const [quer, setQuer] = useState({ comEmail: true, celular: true, semMei: false, semContador: true, novas: false })
-  const [quantas, setQuantas] = useState(25)
-  const [continua, setContinua] = useState<string | null>(null)
-  const [resta, setResta] = useState(0)
-  const [ficha, setFicha] = useState<Achadas['empresas'][number] | null>(null)
-  const vez = useRef(0)
-  useEffect(() => {
-    void carregarListas().then(setLs)
-    return () => void vez.current++
-  }, [])
-  const guardar = useFazer('empresas.guardar', () => {
-    setL((x) => x && x.map((e) => (sel.has(e.cnpj) ? { ...e, ja: true } : e)))
-    setSel(new Set())
-  })
-  const achados = useMemo(() => {
-    const s = semAcento(t.trim())
-    return s.length < 3 || !ls ? [] : ls.ramos.filter(([, n]) => semAcento(n).includes(s)).slice(0, 8)
-  }, [t, ls])
-  const cidades = useMemo(() => ls?.cidades.filter((c) => c[2] === uf) ?? [], [ls, uf])
-  const buscar = async (mais: boolean) => {
-    const minha = ++vez.current
-    const idCidade = cidade ? cidades.find((c) => semAcento(c[1]) === semAcento(cidade.trim()))?.[0] : null
-    if (cidade && !idCidade) return dizer(`Não achei ${cidade} em ${uf}`, { mal: true })
-    setIndo(true)
-    if (!mais) setL(null), setSel(new Set()), setLidas(0), setContinua(null), setCursor(null)
-    try {
-      if (fonte === 'casa') {
-        const r = await buscarFora('empresas.completas', { ramos: [...new Set(ramos.flatMap((x) => x.ids))].slice(0, 20), uf, cidade: idCidade, ...quer, quantas, continua: mais && continua ? continua : undefined })
-        void cliente.invalidateQueries({ queryKey: ['plano'] })
-        if (vez.current !== minha) return
-        setL((x) => [...(mais ? (x ?? []) : []), ...r.empresas])
-        setLidas((x) => x + r.empresas.length)
-        setContinua(r.continua)
-        setResta(r.resta)
-        return
-      }
-      let r = await buscarFora('empresas.buscar', { ramos: [...new Set(ramos.flatMap((x) => x.ids))].slice(0, 20), uf, cidade: idCidade, cursor: mais ? cursor : null })
-      for (let n = 0; r.espera && n < 12; n++) {
-        for (let s = r.espera.segundos; s > 0; s--) {
-          setFalta(s)
-          await new Promise((f) => setTimeout(f, 1000))
-          if (vez.current !== minha) return
-        }
-        setFalta(0)
-        r = await buscarFora('empresas.buscar', { pedido: r.espera.pedido })
-      }
-      if (vez.current !== minha) return
-      if (r.espera) throw new Error('A lista pública está demorando demais. Tente um lugar menor')
-      setL((x) => {
-        const tem = new Set(mais ? x?.map((e) => e.cnpj) : [])
-        return [...(mais ? (x ?? []) : []), ...r.empresas.filter((e) => !tem.has(e.cnpj))]
-      })
-      setLidas((x) => x + r.lidas)
-      setCursor(r.cursor)
-    } catch (e) {
-      if (vez.current === minha) dizer((e as Error).message, { mal: true })
-    } finally {
-      if (vez.current === minha) setIndo(false), setFalta(null)
-    }
-  }
-  const alternar = (id: string, nome: string, ids: number[]) => setRamos((r) => (r.some((x) => x.id === id) ? r.filter((x) => x.id !== id) : [...r, { id, nome, ids }]))
-  const temEmail = !!l?.some((e) => e.email)
-  const sobram = plano ? Math.max(0, plano.empresas - plano.gasto.empresas) : 0
-  const mudarFonte = (f: 'aberta' | 'casa') => { vez.current++; setFonte(f); setL(null); setSel(new Set()); setIndo(false); setFalta(null); setCursor(null); setContinua(null) }
-  const vistas = l?.filter((e) => (!so.celular || e.celular) && (!so.email || !temEmail || e.email) && (!so.semMei || !e.mei) && (!so.novas || !e.ja)) ?? []
-  const livres = vistas.filter((e) => !e.ja)
-  const marcar = (cnpj: string) => setSel((s) => { const n = new Set(s); n.has(cnpj) ? n.delete(cnpj) : n.add(cnpj); return n })
-  return (
-    <div className="pilha">
-      <Bloco className="garimpo">
-        {plano?.casa && (
-          <div className="campo">
-            <span>Onde buscar</span>
-            <Opcoes rotulo="Onde buscar" valor={fonte} aoMudar={mudarFonte} opcoes={[{ id: 'aberta', nome: 'Gratuita, sem e-mail' }, { id: 'casa', nome: 'Completa, com e-mail e celular' }]} />
-          </div>
-        )}
-        <div className="campo">
-          <span>Ramo</span>
-          <div className="ramos grandes">
-            {RAMOS_COMUNS.map(([n, ids]) => <button key={n} type="button" aria-pressed={ramos.some((r) => r.id === n)} onClick={() => alternar(n, n, ids)}><Icone nome={iconeDoRamo(n)} t={34} />{n}</button>)}
-            {ramos.filter((r) => !RAMOS_COMUNS.some(([n]) => n === r.id)).map((r) => <button key={r.id} type="button" aria-pressed onClick={() => alternar(r.id, r.nome, r.ids)}><Icone nome={iconeDoRamo(r.nome)} t={34} />{r.nome}</button>)}
-          </div>
-        </div>
-        <div className="garimpo-linha">
-          <div className="campo ramo-busca">
-            <span id="outro-ramo">Outro ramo</span>
-            <input className="entrada" aria-labelledby="outro-ramo" placeholder="Padaria, gráfica, laboratório" value={t} onChange={(e) => setT(e.target.value)} />
-            {t.trim().length >= 3 && ls && (
-              <ul className="sugestoes">
-                {achados.map(([id, n]) => <li key={id}><button type="button" onClick={() => { alternar(String(id), n, [id]); setT('') }}>{n}</button></li>)}
-                {!achados.length && <li className="q">Nenhum ramo com esse nome</li>}
-              </ul>
-            )}
-          </div>
-          <Campo nome="Estado"><select className="entrada" value={uf} onChange={(e) => { setUf(e.target.value); setCidade('') }}>{UFS.map((u) => <option key={u}>{u}</option>)}</select></Campo>
-          <Campo nome="Cidade"><input className="entrada" list="cidades" placeholder="Estado inteiro" value={cidade} onChange={(e) => setCidade(e.target.value)} /></Campo>
-          <datalist id="cidades">{cidades.map((c) => <option key={c[0]} value={c[1]} />)}</datalist>
-          <button type="button" className="botao principal" disabled={!ramos.length || indo} onClick={() => buscar(false)}><Icone nome="busca" t={18} />{indo && !l ? 'Buscando' : 'Buscar empresas'}</button>
-        </div>
-        {fonte === 'casa' ? (
-          <>
-            <div className="acoes" style={{ gap: '10px 22px' }}>
-              {([['comEmail', 'Só com e-mail'], ['celular', 'Só com celular'], ['semContador', 'Sem e-mail de contador'], ['semMei', 'Sem MEI'], ['novas', 'Abertas há menos de 90 dias']] as const).map(([k, n]) => <label key={k} className="marcar"><input type="checkbox" checked={quer[k]} onChange={(e) => { setQuer({ ...quer, [k]: e.target.checked }); setContinua(null) }} />{n}</label>)}
-              <label className="marcar">Trazer até <select className="entrada curta" value={quantas} onChange={(e) => setQuantas(Number(e.target.value))}>{[10, 25, 50, 100].map((n) => <option key={n}>{n}</option>)}</select></label>
-            </div>
-            <p className="q">Cada empresa trazida gasta 1 do plano. {sobram ? `Restam ${inteiro(sobram)} neste mês.` : 'As deste mês acabaram.'} Quem já está no seu banco não entra de novo. Dados da Casa dos Dados.</p>
-          </>
-        ) : <p className="q">Dados abertos da Receita Federal, pela Minha Receita. Saem daqui só o ramo e o lugar.</p>}
-      </Bloco>
-      {indo && (
-        <div className="bloco esperando" data-cheio="geral" role="status">
-          <Icone nome="busca" t={96} monta />
-          <strong className="cartaz">Procurando</strong>
-          <p>{fonte === 'casa' ? 'Consultando a Casa dos Dados.' : falta === null ? 'Enviando a busca.' : falta ? `Buscas grandes entram em uma fila pública. Confiro de novo em ${falta} s.` : 'Conferindo se ficou pronto.'}</p>
-        </div>
-      )}
-      {l && (
-        <Bloco titulo={plural(vistas.length, 'empresa para procurar', 'empresas para procurar')} lado={<span className="q">{fonte === 'casa' ? `${plural(lidas, 'empresa trazida', 'empresas trazidas')}${resta ? `, há mais ${inteiro(resta)}` : ''}` : `${inteiro(lidas)} registros lidos, só ativas com contato`}</span>}>
-          <div className="acoes" style={{ gap: '10px 22px', marginBottom: 14 }}>
-            {([['celular', 'Com celular'], ['email', 'Com e-mail'], ['semMei', 'Sem MEI'], ['novas', 'Esconder quem já está no banco']] as const).filter(([k]) => k !== 'email' || temEmail).map(([k, n]) => <label key={k} className="marcar"><input type="checkbox" checked={so[k]} onChange={(e) => setSo({ ...so, [k]: e.target.checked })} />{n}</label>)}
-          </div>
-          {vistas.length ? (
-            <div className="rola">
-              <table className="tabela">
-                <thead><tr><th style={{ width: 34 }}><input type="checkbox" className="caixa" aria-label="Marcar todas" checked={livres.length > 0 && livres.every((e) => sel.has(e.cnpj))} onChange={(e) => setSel(e.target.checked ? new Set(livres.slice(0, 500).map((x) => x.cnpj)) : new Set())} /></th><th>Empresa</th><th>Contato</th><th>Lugar</th><th>Porte</th><th>Aberta em</th><th aria-label="Ficha" /></tr></thead>
-                <tbody>
-                  {vistas.slice(0, 300).map((e) => (
-                    <tr key={e.cnpj} data-abre data-marcada={sel.has(e.cnpj) || undefined} onClick={(x) => { if (!(x.target as HTMLElement).closest('input') && !getSelection()?.toString()) setFicha(e) }}>
-                      <td><input type="checkbox" className="caixa" aria-label={`Marcar ${e.empresa}`} disabled={e.ja} checked={sel.has(e.cnpj)} onChange={() => marcar(e.cnpj)} /></td>
-                      <td><span className="empresa-linha"><Icone nome={iconeDoRamo(e.segmento)} t={34} /><span><span className="nome-linha">{e.empresa}</span><small>{e.segmento}</small></span></span></td>
-                      <td>{e.telefone || 'Sem telefone'}<small>{e.email || e.contato}</small></td>
-                      <td>{e.cidade}, {e.uf}<small>{e.endereco}</small></td>
-                      <td>{e.porte}</td>
-                      <td>{e.ja ? 'Já no banco' : e.aberta_em?.slice(0, 4) ?? ''}</td>
-                      <td><button type="button" className="botao menor" aria-label={`Ver a ficha de ${e.empresa}`} onClick={(x) => { x.stopPropagation(); setFicha(e) }}>Ver ficha</button></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          ) : <p className="apoio">Nenhuma empresa passou nos filtros. Desmarque um deles ou busque mais.</p>}
-          {(cursor || continua) && <button type="button" className="botao mais" disabled={indo} onClick={() => buscar(true)}>{continua ? `Trazer mais ${Math.min(quantas, resta)}` : 'Buscar mais'}</button>}
-        </Bloco>
-      )}
-      <Ficha empresa={ficha} marcada={!!ficha && sel.has(ficha.cnpj)} aoMarcar={() => ficha && marcar(ficha.cnpj)} aoFechar={() => setFicha(null)} />
-      {sel.size > 0 && (
-        <div className="bandeja" data-cheio="geral">
-          <strong>{plural(sel.size, 'empresa marcada', 'empresas marcadas')}</strong>
-          <div className="bandeja-quem"><ParaQuem valor={para} aoMudar={setPara} /></div>
-          <button type="button" className="botao principal" disabled={guardar.indo} onClick={() => guardar.rodar({ cnpjs: [...sel], para })}><Icone nome="leads" t={18} />Guardar no banco</button>
-        </div>
-      )}
-    </div>
   )
 }

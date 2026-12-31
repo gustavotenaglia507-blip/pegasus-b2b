@@ -104,7 +104,7 @@
 }
 
 @layer tela {
-  /* a Peg. Fica acima da bandeja e abaixo das chegadas. O dourado é só dela */
+  /* o Pégaso. Fica acima da bandeja e abaixo das chegadas. O dourado é só dele */
   .peg-botao { position: fixed; z-index: 35; right: 22px; bottom: 22px; display: grid; place-items: center; width: 66px; height: 66px; background: var(--n2); color: var(--latao); border-radius: 0 0 28px 0 / 0 0 100% 0; transition: background-color var(--calmo); }
   .peg-botao:hover { background: var(--n3); }
   body:has(.bandeja) .peg-botao { bottom: 104px; }
@@ -118,6 +118,12 @@
   .peg-vez[data-eu] { justify-items: end; }
   .peg-copiar { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; color: var(--texto3); font-size: 13.5px; }
   .peg-copiar:hover { color: var(--latao); }
+  .peg-direto { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 2px 0; color: var(--texto2); font-size: 15px; font-weight: 560; text-align: left; }
+  .peg-direto:hover, .peg-direto[aria-checked='true'] { color: var(--texto); }
+  .peg-direto i { flex: none; width: 46px; height: 26px; padding: 4px; background: var(--n3); border-radius: 13px; transition: background-color var(--calmo); }
+  .peg-direto b { display: block; width: 18px; height: 18px; background: var(--texto2); border-radius: 50%; transition: translate 300ms var(--mola), background-color var(--calmo); }
+  .peg-direto[aria-checked='true'] i { background: var(--latao); }
+  .peg-direto[aria-checked='true'] b { translate: 20px 0; background: var(--tinta); }
   .peg-cartao { display: grid; gap: 10px; width: 92%; padding: 12px 14px 14px; background: var(--n0); border-left: 4px solid var(--latao); overflow-wrap: anywhere; }
   .peg-cartao > span { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .peg-cartao[data-feito='sim'] > span { color: var(--verdete); }
@@ -133,8 +139,17 @@
   .peg-fala[data-eu] { align-self: flex-end; background: var(--latao); color: var(--tinta); }
   .peg-fala[data-erro] { color: var(--critico); }
   .peg-sugestoes { display: flex; flex-wrap: wrap; gap: 6px; }
-  .peg form { display: flex; gap: 8px; }
-  .peg form .entrada { flex: 1; min-width: 0; }
+  .peg-fala[data-eu] { white-space: pre-wrap; }
+  .peg-fala :is(p, ul, ol) { margin: 0; }
+  .peg-fala > :is(p, ul, ol) + :is(p, ul, ol) { margin-top: 10px; }
+  .peg-fala ul { list-style: square; }
+  .peg-fala ol { list-style: decimal; }
+  .peg-fala :is(ul, ol) { padding-left: 20px; }
+  .peg-fala li + li { margin-top: 5px; }
+  .peg-fala li::marker { color: var(--latao); font-weight: 700; }
+  .peg-fala strong { font-weight: 720; }
+  .peg form { display: flex; align-items: flex-end; gap: 8px; }
+  .peg form .entrada { flex: 1; min-width: 0; min-height: 46px; max-height: 190px; padding-block: 10px; line-height: 1.4; resize: none; overflow-y: auto; scrollbar-width: thin; }
 }
 
 @layer tela {

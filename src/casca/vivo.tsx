@@ -4,6 +4,7 @@ import { primeiroNome } from '../../shared/numeros.ts'
 import { aba, cliente, useFazer } from '../kit/api.ts'
 import { dizer } from '../kit/ditos.tsx'
 import { useEu } from '../kit/eu.tsx'
+import { conferirVersao } from '../kit/versao.ts'
 import { Icone } from '../marca/icone.tsx'
 
 type Aviso = Extract<Recado, { tipo: 'aviso' }>
@@ -29,7 +30,7 @@ export function Vivo() {
       if (f) return
       f = new EventSource(`/api/vivo${marca && `?desde=${marca}`}`)
       f.onopen = () => {
-        if (caiu) atualizar()
+        if (caiu) atualizar(), void conferirVersao()
         caiu = false
       }
       f.onerror = () => (caiu = true)

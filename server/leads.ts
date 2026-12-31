@@ -2,6 +2,7 @@ import { CADENCIA_PADRAO, type Canal, ETAPAS_LEAD, type EtapaLead, type Passo, R
 import { type Data, agora, diferenca, hoje, proximoUtil, somar } from '../shared/datas.ts'
 import { ehCelular, foneBonito, lerCnpj, lerFone, plural, primeiroNome, semAcento } from '../shared/numeros.ts'
 import { type Valor, atualizar, inserir, lista, numero, rodar, todos, um } from './bd.ts'
+import { PEDIU, chegadasDe, respostaPara } from './formulario.ts'
 import { type Festa, juntarFestas, registrar } from './jogo.ts'
 import { proximaReuniao } from './reunioes.ts'
 import type { Ctx } from './sessao.ts'
@@ -188,6 +189,7 @@ export const consultas = {
     return {
       ...l,
       reuniao: proximaReuniao(l.id),
+      chegadas: chegadasDe(l.id),
       historia: todos<{ id: number; tipo: string; resultado: string; texto: string; em: string; quem: string; pontos: number }>('select a.id, a.tipo, a.resultado, a.texto, a.em, a.pontos, p.nome as quem from atividades a join pessoas p on p.id = a.pessoa_id where a.lead_id = ? order by a.em desc, a.id desc limit 60', l.id),
       negocios: todos<{ id: number; titulo: string; valor: number; etapa: string; situacao: string }>(`select id, titulo, valor, etapa, situacao from negocios where lead_id = ? and dono_id in (${lista(ctx.vejo)}) order by id desc`, l.id),
     }
@@ -199,10 +201,11 @@ export const consultas = {
     const passos = cadencia()
     const empresa = nomeEmpresa()
     const base = hoje()
-    const fila = todos<Lead>(`${SQL} where ${onde} and l.etapa in ('novo','contato','qualificado') and l.proximo_em <= ? order by l.combinado desc, l.proximo_em, l.etapa = 'qualificado' desc, l.passo desc, l.id limit 120`, base).map((l) => {
+    // pediu contato pelo formulário e ninguém respondeu ainda: passa na frente de todos
+    const fila = todos<Lead & { pediu: string | null }>(`${SQL.replace('l.*,', `l.*, ${PEDIU} as pediu,`)} where ${onde} and l.etapa in ('novo','contato','qualificado') and l.proximo_em <= ? order by pediu is null, pediu, l.combinado desc, l.proximo_em, l.etapa = 'qualificado' desc, l.passo desc, l.id limit 120`, base).map((l) => {
       const passo = passos[Math.min(l.passo, passos.length - 1)]
-      const fala = l.combinado ? 'Oi, {contato}. {eu}, da {empresa}. Combinamos de falar hoje. Pode ser agora?' : passo.texto
-      return { ...l, canal: canalPossivel(passo.canal, l), celular: ehCelular(l.telefone), atraso: diferenca(l.proximo_em!, base), fala: preencher(fala, { contato: primeiroNome(l.contato), eu: primeiroNome(ctx.eu.nome), empresa, cliente: l.empresa, segmento: l.segmento.toLowerCase(), cidade: l.cidade }) }
+      const fala = l.pediu ? respostaPara(l.id) : l.combinado ? 'Oi, {contato}. {eu}, da {empresa}. Combinamos de falar hoje. Pode ser agora?' : passo.texto
+      return { ...l, canal: canalPossivel(l.pediu ? 'whatsapp' : passo.canal, l), celular: ehCelular(l.telefone), atraso: diferenca(l.proximo_em!, base), fala: preencher(fala, { contato: primeiroNome(l.contato), eu: primeiroNome(ctx.eu.nome), empresa, cliente: l.empresa, segmento: l.segmento.toLowerCase(), cidade: l.cidade }) }
     })
     const de = somar(base, -30)
     const canais = todos<{ canal: Canal; n: number; respostas: number }>(`select tipo as canal, count(*) as n, sum(resultado in ('conversou','interessado','sem_interesse')) as respostas from atividades where pessoa_id in (${lista(ids)}) and tipo in ('ligacao','whatsapp','email') and em >= ? group by 1`, de)

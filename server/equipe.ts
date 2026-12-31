@@ -123,15 +123,22 @@ export const consultas = {
     const [c, x] = [contas(ids, de, base), contas(ids, antesDe, antesAte)]
     const posicao = new Map([...x].sort((p, q) => q[1].pontos - p[1].pontos).map(([id], i) => [id, i + 1]))
     const tinha = [...x.values()].some((y) => y.pontos > 0)
+    const vendeu = new Set(todos<{ dono_id: number }>(`select distinct dono_id from negocios where situacao = 'ganho' and fechado_em >= ? and dono_id in (${lista(ids)})`, base).map((n) => n.dono_id))
+    // o tempo do céu é de todos: mostra só se a equipe está no ritmo, sem o valor
+    const mes = inicioDoMes(base)
+    const meta = metaDe(ids)
+    const vendido = somarContas(contas(ids, mes, base).values()).vendido
+    const esperado = ritmo(vendido, meta, uteis(mes, base), uteis(mes, fimDoMes(base))).esperado
     return {
       hoje: base,
       de,
       ate,
+      clima: !meta ? null : vendido >= esperado ? ('limpo' as const) : vendido >= esperado * 0.75 ? ('nuvens' as const) : ('chuva' as const),
       pessoas: gente
         .map((p) => {
           const k = c.get(p.id)!
           // pontos são de todos; os números do trabalho, só de quem responde por eles
-          return { ...p, pontos: k.pontos, antes: tinha ? posicao.get(p.id)! : null, nivel: nivelDe(pontosDe(p.id)).nivel, conta: ctx.ve(p.id) ? k : null }
+          return { ...p, pontos: k.pontos, antes: tinha ? posicao.get(p.id)! : null, nivel: nivelDe(pontosDe(p.id)).nivel, vendeuHoje: vendeu.has(p.id), conta: ctx.ve(p.id) ? k : null }
         })
         .sort((p, q) => q.pontos - p.pontos || p.nome.localeCompare(q.nome)),
       missoes: todos<{ id: number; titulo: string; metrica: string; alvo: number; premio: number; de: Data; ate: Data; equipe_de: number | null; equipe: string | null }>('select m.*, e.nome as equipe from missoes m left join pessoas e on e.id = m.equipe_de where m.ate >= ? order by m.ate, m.id', base).map((m) => {

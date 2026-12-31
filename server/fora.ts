@@ -14,7 +14,7 @@ import { Falha } from './validar.ts'
 
 const FONTE = process.env.PEGASUS_EMPRESAS ?? 'https://minhareceita.org'
 export type Bruta = Record<string, any>
-export type Achada = { cnpj: string; empresa: string; razao: string; segmento: string; porte: string; mei: boolean; aberta_em: string | null; cidade: string; uf: string; endereco: string; telefone: string; telefone2: string; celular: boolean; email: string; contato: string }
+export type Achada = { cnpj: string; empresa: string; razao: string; segmento: string; porte: string; mei: boolean; aberta_em: string | null; cidade: string; uf: string; bairro: string; endereco: string; cnae: number; simples: boolean | null; filial: boolean; capital: number | null; telefone: string; telefone2: string; celular: boolean; email: string; contato: string }
 
 const PORTES: Record<string, string> = { 'MICRO EMPRESA': 'Microempresa', 'EMPRESA DE PEQUENO PORTE': 'Pequeno porte', DEMAIS: 'Médio ou grande' }
 /** Razão de MEI costuma trazer o CPF do dono junto. Ele não entra no sistema. */
@@ -36,6 +36,12 @@ export function arrumar(b: Bruta): Achada {
     aberta_em: b.data_inicio_atividade ?? null,
     cidade: nomeProprio(String(b.municipio ?? '')),
     uf: b.uf ?? '',
+    bairro: nomeProprio(String(b.bairro ?? '')),
+    cnae: Number(b.cnae_fiscal) || 0,
+    // quem é MEI também é do Simples
+    simples: b.opcao_pelo_mei === true ? true : (b.opcao_pelo_simples ?? null),
+    filial: Number(b.identificador_matriz_filial) === 2,
+    capital: b.capital_social === null || b.capital_social === undefined ? null : Number(b.capital_social),
     endereco: [rua ? nomeProprio([rua, b.numero].filter(Boolean).join(', ')) : '', nomeProprio(String(b.bairro ?? ''))].filter(Boolean).join(', '),
     telefone: unicos[0] ? foneBonito(unicos[0]) : '',
     telefone2: unicos[1] ? foneBonito(unicos[1]) : '',
@@ -71,6 +77,19 @@ export function detalhar(b: Bruta) {
   }
 }
 const fichas = new Map<string, ReturnType<typeof detalhar>>()
+/** Os dados de uma empresa sem arrumar para a tela. Serve de modelo para os clientes gêmeos. */
+export async function fichaCrua(ctx: Ctx, cnpj: string): Promise<Achada> {
+  const ja = vistas.get(cnpj)
+  if (ja) return ja
+  exigirVez(`${ctx.eu.id}:ficha`, 40)
+  const r = await pegar(cnpj)
+  if (!r.ok) throw new Falha('A lista pública de empresas está ocupada. Tente de novo em instantes', 502)
+  const b = (await r.json()) as Bruta
+  lembrarFicha(b)
+  const e = arrumar(b)
+  lembrar(e)
+  return e
+}
 export function lembrarFicha(b: Bruta) {
   const f = detalhar(b)
   if (fichas.size > 5000) fichas.clear()
@@ -111,7 +130,7 @@ export const exigirVez = (quem: string, max: number) => {
 const vezes = new Map<string, number[]>()
 
 export const fora = {
-  'empresas.buscar': async (ctx: Ctx, a: { ramos?: number[]; uf?: string; cidade?: number | null; cursor?: string | null; pedido?: string }) => {
+  'empresas.buscar': async (ctx: Ctx, a: { ramos?: number[]; uf?: string; cidades?: number[]; secundaria?: boolean; cursor?: string | null; pedido?: string }) => {
     exigirVez(`${ctx.eu.id}:${a.pedido ? 'ver' : 'buscar'}`, a.pedido ? 40 : 12)
     let caminho: string
     if (a.pedido) {
@@ -120,9 +139,9 @@ export const fora = {
       caminho = `?job=${encodeURIComponent(a.pedido)}`
     } else {
       const ramos = v.ids(a.ramos, 'pelo menos um ramo', 20)
-      const q = new URLSearchParams({ cnae_fiscal: ramos.join(','), limit: '200' })
+      const q = new URLSearchParams({ [a.secundaria ? 'cnae' : 'cnae_fiscal']: ramos.join(','), limit: '400' })
       q.set('uf', v.opcao(a.uf, UFS, 'o estado'))
-      if (a.cidade) q.set('municipio', String(v.id(a.cidade)))
+      if (a.cidades?.length) q.set('municipio', v.ids(a.cidades, 'a cidade', 10).join(','))
       if (a.cursor) q.set('cursor', v.livre(a.cursor, 200))
       caminho = `?${q}`
       const pronta = respostas.get(caminho)

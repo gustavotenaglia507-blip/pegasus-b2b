@@ -17,14 +17,14 @@ export const temMarca = () => atual().id !== 'gratis'
 export function reservar(g: Gasto, pedido: number) {
   const m = mes()
   const n = Math.min(pedido, atual()[g] - gasto(g, m))
-  if (n <= 0) throw new Falha(g === 'empresas' ? 'As empresas do plano acabaram neste mês. A busca gratuita continua funcionando' : 'Os créditos da Peg acabaram neste mês. Eles voltam no dia 1º', 403)
+  if (n <= 0) throw new Falha(g === 'empresas' ? 'As empresas do plano acabaram neste mês. A busca gratuita continua funcionando' : 'Os créditos do Pégaso acabaram neste mês. Eles voltam no dia 1º', 403)
   const somar = (x: number) => rodar('insert into uso (mes, tipo, n) values (?, ?, ?) on conflict (mes, tipo) do update set n = max(0, n + excluded.n)', m, g, x)
   somar(n)
   /** Acerta a conta com o que foi gasto de verdade. */
   return { n, acertar: (usado: number) => void (usado !== n && somar(usado - n)) }
 }
 
-/** Créditos da Peg. Quem tem saldo termina a tarefa: se ela custar mais do que resta, gasta só o que resta. */
+/** Créditos do Pégaso. Quem tem saldo termina a tarefa: se ela custar mais do que resta, gasta só o que resta. */
 export function creditos() {
   const m = mes()
   const resta = () => Math.max(0, atual().creditos - gasto('creditos', m))

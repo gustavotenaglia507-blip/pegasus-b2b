@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { MOTIVOS_VOLTA, type MotivoVolta, motivoVolta } from '../../shared/clientes.ts'
 import { comAno, diaFalado, hoje, mesLongo, proximoUtil, somar } from '../../shared/datas.ts'
 import { ehCelular, inteiro, lerFone, nomeCurto, plural, reais, reaisCurto } from '../../shared/numeros.ts'
@@ -24,6 +25,7 @@ export default function Clientes() {
     <>
       <Abertura titulo="Clientes" icone="qualificado" frase={d && (d.total.n || t ? <>{d.paraFazer ? <><strong>{plural(d.paraFazer, 'cliente', 'clientes')}</strong> para procurar hoje. </> : 'Ninguém para procurar hoje. '}{plural(d.total.n, 'empresa já comprou', 'empresas já compraram')}, {reaisCurto(d.total.vendido)} no total.</> : 'Quem compra aparece aqui.')}>
         <EscolhaPessoa valor={pessoa} aoMudar={setPessoa} />
+        {!!d?.total.n && <Link className="botao" to="/prospeccao?aba=gemeos"><Icone nome="gemeos" t={18} />Achar parecidos</Link>}
       </Abertura>
       <Pronto q={q}>
         {(d) => !d.total.n && !t ? (

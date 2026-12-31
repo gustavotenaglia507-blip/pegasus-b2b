@@ -5,7 +5,7 @@ export const PLANOS = [
   { id: 'equipe', nome: 'Equipe', empresas: 5000, creditos: 25_000 },
 ] as const
 export type Plano = (typeof PLANOS)[number]['id']
-/** empresas: achadas na Casa dos Dados. creditos: gastos pela Peg com IA. O resto do sistema não tem limite. */
+/** empresas: achadas na Casa dos Dados. creditos: gastos pelo Pégaso com IA. O resto do sistema não tem limite. */
 export type Gasto = 'empresas' | 'creditos'
 /** Um crédito a cada mil tokens, lidos ou escritos pela IA. Tarefa curta gasta pouco, tarefa longa gasta mais. */
 export const TOKENS_POR_CREDITO = 1000

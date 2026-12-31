@@ -23,7 +23,7 @@ async function comCasa<T>(resposta: () => Response, f: (corpos: any[]) => Promis
     delete process.env.CASADOSDADOS_API_KEY
   }
 }
-const pedir = (x: object = {}) => fora['empresas.completas'](montar(1)!, { ramos: [4721102], uf: 'RN', cidade: 2408102, quantas: 10, comEmail: true, ...x })
+const pedir = (x: object = {}) => fora['empresas.completas'](montar(1)!, { ramos: [4721102], uf: 'RN', cidades: [2408102], quantas: 10, filtros: { comEmail: true }, ...x })
 
 test('a busca completa traz celular e e-mail, conta só o que veio e não repete empresa', async () => {
   const gasto = () => consultas.plano(montar(1)!).gasto.empresas

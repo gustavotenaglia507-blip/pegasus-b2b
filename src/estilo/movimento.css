@@ -8,30 +8,15 @@
   /* ---------- ícones ---------- */
   .icone { transform-origin: center; }
   .icone path { transform-box: fill-box; transform-origin: 50% 100%; }
-  .peca { animation: brota 620ms var(--mola) backwards; animation-delay: calc(80ms + var(--i) * 90ms); }
+  .icone:not([data-montou]) .peca { animation: brota 620ms var(--mola) backwards; animation-delay: calc(80ms + var(--i) * 90ms); }
   @keyframes brota { from { scale: 0; rotate: -14deg; opacity: 0; } 40% { opacity: 1; } }
   .icone-aceso { clip-path: inset(var(--vazio) 0 0 0); transition: clip-path 700ms var(--curva); animation: enche 1000ms var(--curva) backwards 180ms; }
   @keyframes enche { from { clip-path: inset(100% 0 0 0); } }
 
-  /* cada um se mexe do seu jeito quando o ponteiro chega */
-  :is(a, button):hover > .icone { animation: pula 460ms var(--mola); }
-  :is(a, button):hover > .icone:is([data-i='avisos'], [data-i='ligacao'], [data-i='prospeccao']) { transform-origin: 50% 10%; animation: toca 620ms ease-in-out; }
-  :is(a, button):hover > .icone:is([data-i='vendas'], [data-i='missao'], [data-i='negociacao']) { transform-origin: 8% 100%; animation: tremula 620ms ease-in-out; }
-  :is(a, button):hover > .icone:is([data-i='repetir'], [data-i='autopecas'], [data-i='mais'], [data-i='novo'], [data-i='fechar'], [data-i='relogio']) { animation: gira 640ms var(--curva); }
-  :is(a, button):hover > .icone:is([data-i='seta'], [data-i='sair'], [data-i='etapa'], [data-i='transporte'], [data-i='mercado']) { animation: anda 460ms var(--curva); }
-  :is(a, button):hover > .icone:is([data-i='baixar'], [data-i='desce']) { animation: desce 460ms var(--curva); }
-  :is(a, button):hover > .icone:is([data-i='ranking'], [data-i='hierarquia'], [data-i='equipe'], [data-i='todos'], [data-i='atacado']) path { animation: sobe-peca 420ms var(--mola) backwards; }
-  .icone path:nth-child(2) { animation-delay: 60ms !important; }
-  .icone path:nth-child(3) { animation-delay: 120ms !important; }
-  @keyframes pula { 30% { scale: 0.8; } 65% { scale: 1.18; } }
   @keyframes toca { 15%, 55% { rotate: 17deg; } 35%, 75% { rotate: -17deg; } }
-  @keyframes tremula { 25% { transform: skewY(9deg); } 50% { transform: skewY(-9deg); } 75% { transform: skewY(5deg); } }
   @keyframes gira { to { rotate: 360deg; } }
-  @keyframes anda { 45% { translate: 7px 0; } }
-  @keyframes desce { 45% { translate: 0 6px; } }
-  @keyframes sobe-peca { from { scale: 1 0.3; } }
 
-  /* ---------- o Pégaso da Peg ---------- */
+  /* ---------- o Pégaso do Pégaso ---------- */
   .pegaso { overflow: visible; }
   .pegaso :is(g, path) { transform-box: view-box; }
   .pegaso-corpo { transform-origin: 435px 1048px; animation: peg-respira 4.2s ease-in-out infinite; }
@@ -61,6 +46,8 @@
   /* ---------- troca de tela ---------- */
   .varrida { position: fixed; z-index: 19; inset: 0 0 0 var(--asa); display: grid; grid-template-rows: repeat(5, 1fr); pointer-events: none; animation: some 1ms 620ms forwards; }
   .varrida i { width: calc(100% + 24vh); background: color-mix(in oklab, var(--pigmento) var(--varre, 100%), var(--n2)); border-radius: 0 0 22vh 0 / 0 0 100% 0; animation: recolhe 480ms cubic-bezier(0.6, 0, 0.2, 1) forwards; animation-delay: calc(var(--i) * 32ms); }
+  /* a altura de cada faixa quase nunca é um número inteiro: sem sobrepor, sobra uma fresta entre elas */
+  .varrida i + i { margin-top: -3px; }
   .casca:not([data-setor='vendas'], [data-setor='rh']) .varrida { --varre: 0%; }
   @keyframes recolhe { to { transform: translateX(-102%); } }
   @keyframes some { to { visibility: hidden; } }
@@ -172,6 +159,8 @@
   @keyframes vendeu-fundo { to { background: var(--tinta); } }
   .vendeu-raios { position: absolute; left: 50%; top: 50%; width: 240vmax; height: 240vmax; margin: -120vmax; background: repeating-conic-gradient(color-mix(in oklab, var(--latao) 20%, var(--tinta)) 0 9deg, var(--tinta) 9deg 20deg); animation: vendeu-raios 1ms 560ms backwards, gira 46s linear infinite; }
   @keyframes vendeu-raios { from { visibility: hidden; } }
+  /* o aviso de pontos sobe para não cobrir o nome do cliente */
+  body:has(.vendeu) .ditos { inset: 24px auto auto 24px; }
   .vendeu-meio { position: relative; display: grid; justify-items: center; gap: 18px; padding: 20px; text-align: center; }
   .vendeu-voo { color: var(--prata); animation: vendeu-voo 1150ms var(--curva) 480ms backwards; }
   .vendeu-voo svg { display: block; width: min(34vh, 46vw); height: auto; overflow: visible; }
@@ -208,13 +197,21 @@
   .filme-quadro video { display: block; width: 100%; height: 100%; cursor: pointer; }
   .filme-tocar { position: absolute; right: 0; bottom: 0; display: flex; align-items: center; gap: 14px; padding: 20px 28px 20px 46px; background: var(--cobre); color: var(--tinta); font-size: 22px; font-weight: 760; font-stretch: 114%; letter-spacing: -0.02em; border-radius: 0 0 0 60px / 0 0 0 100%; animation: sobe-tela 380ms var(--curva); transition: background-color var(--rapido); }
   .filme-tocar:hover { background: var(--prata); }
+  .filme-botoes { position: absolute; right: 0; top: 0; display: flex; }
+  .filme-botoes .filme-som + .filme-som { padding-left: 18px; border-radius: 0; }
+  .filme-quadro:fullscreen { display: grid; align-content: center; }
+  .filme-quadro:fullscreen video { max-height: 100dvh; object-fit: contain; }
+  .filme-som { display: flex; align-items: center; gap: 12px; padding: 14px 18px 14px 30px; background: var(--n0); color: var(--texto); font-size: 18px; font-weight: 720; font-stretch: 112%; border-radius: 0 0 0 40px / 0 0 0 100%; transition: background-color var(--rapido), color var(--rapido); }
+  .filme-som:hover, .filme-som[data-chama] { background: var(--latao); color: var(--tinta); }
+  .filme-som[data-chama]:hover { background: var(--prata); }
+  .filme-espera { position: absolute; left: 28px; bottom: 22px; font-size: 18px; font-weight: 640; }
   .filme .filme-legenda { display: none; }
   .filme > header { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 20px 28px 18px; }
   .filme > header > div { min-width: 0; }
   .filme h2 { font-size: 28px; font-weight: 800; font-stretch: 116%; letter-spacing: -0.035em; line-height: 1.05; }
   .filme header p { margin-top: 5px; color: var(--texto2); font-size: 16px; text-wrap: balance; }
   .filme > header .botao { flex: none; }
-  .filme ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
+  .filme ol { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; }
   .filme li { min-width: 0; animation: levanta 520ms var(--curva) backwards; }
   .filme li:nth-child(2) { animation-delay: 420ms; }
   .filme li:nth-child(3) { animation-delay: 480ms; }
@@ -222,12 +219,22 @@
   .filme li:nth-child(5) { animation-delay: 600ms; }
   .filme li:nth-child(6) { animation-delay: 660ms; }
   .filme li:nth-child(7) { animation-delay: 720ms; }
+  .filme li:nth-child(8) { animation-delay: 780ms; }
   .filme li button { position: relative; isolation: isolate; display: grid; gap: 10px; align-content: space-between; width: 100%; height: 100%; min-height: 92px; padding: 15px 12px 14px 16px; overflow: hidden; background: var(--n2); text-align: left; font-size: 14.5px; font-weight: 660; line-height: 1.15; }
   .filme li:first-child button { padding-left: 28px; }
   .filme li button::before { content: ''; position: absolute; z-index: -1; inset: 0; background: var(--n3); transform: scaleX(var(--p)); transform-origin: 0 0; }
   .filme li button[aria-current] { color: var(--texto); }
   .filme li button[aria-current]::before { background: color-mix(in oklab, var(--cobre) 42%, var(--n2)); }
   .filme li button:hover { background: var(--n3); }
+  /* janela baixa: o vídeo fica com o espaço, e os nomes das partes viram só desenhos */
+  @media (min-width: 761px) and (max-height: 820px) {
+    .filme { width: min(1180px, calc(100vw - 48px), calc((100dvh - 146px) * 16 / 9)); }
+    .filme > header { padding: 10px 28px; }
+    .filme h2 { font-size: 22px; }
+    .filme header p { display: none; }
+    .filme li button, .filme li:first-child button { place-content: center; min-height: 48px; padding: 0; }
+    .filme li span { display: none; }
+  }
   @media (max-width: 760px) {
     .filme { width: calc(100vw - 24px); border-radius: 0 0 70px 0 / 0 0 54px 0; }
     .filme > header { flex-direction: column; align-items: stretch; gap: 16px; padding: 18px; }
@@ -236,7 +243,7 @@
     .filme [data-parte] > :not(.filme-legenda) { display: none; }
     .filme .filme-legenda { display: block; margin: 0; }
     .filme-legenda strong { display: block; margin-bottom: 5px; color: var(--texto); font-weight: 800; font-stretch: 116%; letter-spacing: -0.035em; line-height: 1.05; }
-    .filme ol { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .filme ol { grid-template-columns: repeat(8, minmax(0, 1fr)); }
     .filme li button, .filme li:first-child button { place-content: center; min-height: 60px; padding: 0; }
     .filme li span { display: none; }
     .filme-tocar { padding: 13px 18px 13px 34px; font-size: 17px; }

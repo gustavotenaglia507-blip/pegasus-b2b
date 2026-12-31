@@ -7,6 +7,7 @@ import { type Resposta, useFazer, useVer } from '../kit/api.ts'
 import { useEu } from '../kit/eu.tsx'
 import { Abertura, Bloco, Campo, Gaveta, Numero, Opcoes, Pena, Pronto, Vazio, useParam } from '../kit/pecas.tsx'
 import { Icone, type NomeIcone } from '../marca/icone.tsx'
+import { Ceu } from './ceu.tsx'
 import { DESENHO_METRICA, prazo, unidade } from './missoes.tsx'
 
 type D = Resposta<'ranking'>
@@ -30,7 +31,7 @@ export default function Ranking() {
         <Opcoes rotulo="Período" valor={periodo} aoMudar={(v) => setP(v === 'semana' ? null : v)} opcoes={[{ id: 'semana', nome: 'Semana' }, { id: 'mes', nome: 'Mês' }, { id: 'trimestre', nome: 'Trimestre' }]} />
         {d?.criaMissao && <button type="button" className="botao principal" onClick={() => setNova(true)}><Icone nome="mais" t={16} />Nova missão</button>}
       </Abertura>
-      <Pronto q={q}>{(d) => <><Lista d={d} /><div className="ranking-pe"><MissoesTime d={d} /><Regras /></div></>}</Pronto>
+      <Pronto q={q}>{(d) => <>{d.pessoas.length > 0 && <Ceu d={d} />}<Lista d={d} /><div className="ranking-pe"><MissoesTime d={d} /><Regras /></div></>}</Pronto>
       <NovaMissao aberta={nova} aoFechar={() => setNova(false)} />
     </>
   )

@@ -4,6 +4,7 @@ import './estilo/kit.css'
 import './estilo/casca.css'
 import './estilo/telas.css'
 import './estilo/movimento.css'
+import './estilo/icones.css'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { type CSSProperties, Component, type ReactNode, StrictMode, Suspense, lazy, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -11,6 +12,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react
 import { Busca } from './casca/busca.tsx'
 import { Lado, setorDaRota } from './casca/lado.tsx'
 import { Peg } from './casca/peg.tsx'
+import { estaVelha, vigiarVersao } from './kit/versao.ts'
 import { Porta, SenhaNova } from './casca/porta.tsx'
 import { Video } from './casca/video.tsx'
 import { Vivo } from './casca/vivo.tsx'
@@ -19,6 +21,7 @@ import { Comemoracao } from './kit/comemora.tsx'
 import { Ditos } from './kit/ditos.tsx'
 import { EuContexto } from './kit/eu.tsx'
 import { Espera, Vazio } from './kit/pecas.tsx'
+import { animarIcones } from './marca/anima.ts'
 
 const Painel = lazy(() => import('./telas/painel.tsx'))
 const Leads = lazy(() => import('./telas/leads.tsx'))
@@ -33,6 +36,9 @@ const Agenda = lazy(() => import('./telas/agenda.tsx'))
 const Clientes = lazy(() => import('./telas/clientes.tsx'))
 const Proposta = lazy(() => import('./telas/proposta.tsx'))
 const Retorno = lazy(() => import('./casca/retorno.tsx'))
+const Formularios = lazy(() => import('./telas/formularios.tsx'))
+const EditorFormulario = lazy(() => import('./formulario/editor.tsx'))
+const PaginaPublica = lazy(() => import('./formulario/pagina.tsx'))
 const Empresa = lazy(() => import('./telas/empresa.tsx'))
 
 // a interface foi atualizada com a página aberta: os arquivos antigos sumiram, então recarrega
@@ -88,6 +94,7 @@ function Casca() {
   }, [])
   // com chaves: no Chrome novo scrollTo devolve uma promessa, e o React a tomaria pela limpeza do efeito
   useEffect(() => {
+    if (estaVelha()) location.reload()
     scrollTo(0, 0)
   }, [pathname])
   if (!eu.data) return eu.isPending && !eu.error ? null : <Porta />
@@ -103,6 +110,9 @@ function Casca() {
             <Routes>
               <Route index element={<Painel />} />
               <Route path="leads" element={<Leads />} />
+              <Route path="formularios" element={<Formularios />} />
+              <Route path="formularios/:id" element={<EditorFormulario />} />
+              <Route path="formulario" element={<Navigate to="/formularios" replace />} />
               <Route path="prospeccao" element={<Prospeccao />} />
               <Route path="vendas" element={<Vendas />} />
               <Route path="agenda" element={<Agenda />} />
@@ -128,14 +138,19 @@ function Casca() {
     </EuContexto.Provider>
   )
 }
+animarIcones()
+vigiarVersao()
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <QueryClientProvider client={cliente}>
-      <BrowserRouter>
-        <Casca />
-        <Comemoracao />
-        <Ditos />
-      </BrowserRouter>
+      {/* quem abre o formulário não tem conta: nada do sistema é carregado */}
+      {location.pathname.startsWith('/f/') ? <Suspense fallback={null}><PaginaPublica /></Suspense> : (
+        <BrowserRouter>
+          <Casca />
+          <Comemoracao />
+          <Ditos />
+        </BrowserRouter>
+      )}
     </QueryClientProvider>
   </StrictMode>,
 )

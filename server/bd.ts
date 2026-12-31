@@ -15,7 +15,7 @@ export function abrirBanco(arquivo: string, nome = ''): Banco {
   const bd = new DatabaseSync(arquivo)
   bd.exec('pragma journal_mode = wal; pragma foreign_keys = on; pragma busy_timeout = 4000; pragma synchronous = normal')
 
-// a Peg veio depois do primeiro esquema: em banco antigo, as tabelas dela nascem aqui
+// o Pégaso veio depois do primeiro esquema: em banco antigo, as tabelas dele nascem aqui
 bd.exec(`create table if not exists peg_conversas (
   id integer primary key,
   pessoa_id integer not null references pessoas(id) on delete cascade,
@@ -36,7 +36,7 @@ create table if not exists peg_falas (
 create index if not exists peg_falas_conversa on peg_falas(conversa_id);
 create table if not exists assinatura (id integer primary key check (id = 1), plano text not null);
 create table if not exists uso (mes text not null, tipo text not null, n integer not null default 0, primary key (mes, tipo));
--- extrato dos créditos da Peg. Fica mesmo quando a conversa é apagada
+-- extrato dos créditos do Pégaso. Fica mesmo quando a conversa é apagada
 create table if not exists peg_gastos (
   id integer primary key,
   pessoa_id integer not null references pessoas(id) on delete cascade,
@@ -74,6 +74,25 @@ create table if not exists voltas (
 );
 create index if not exists voltas_em on voltas(feito_em, em);
 create index if not exists voltas_lead on voltas(lead_id);
+-- cada formulário público, inteiro em json: perguntas, visual e textos
+create table if not exists formularios (id integer primary key, codigo text not null unique, dados text not null, criado_em text not null);
+-- pedidos de contato pelos formulários
+create table if not exists chegadas (
+  id integer primary key,
+  lead_id integer not null references leads(id) on delete cascade,
+  dono_id integer references pessoas(id),
+  canal text not null,
+  nome text not null,
+  telefone text not null,
+  email text not null default '',
+  mensagem text not null default '',
+  respostas text not null default '[]',
+  formulario_id integer,
+  novo integer not null,
+  em text not null
+);
+create index if not exists chegadas_lead on chegadas(lead_id, em);
+create index if not exists chegadas_dono on chegadas(dono_id);
 create table if not exists propostas (
   id integer primary key,
   negocio_id integer not null references negocios(id) on delete cascade,
@@ -88,6 +107,11 @@ create table if not exists propostas (
   criada_em text not null
 );
 create index if not exists propostas_negocio on propostas(negocio_id)`)
+  // a primeira versão das chegadas não tinha as perguntas livres
+  const tem = (bd.prepare('pragma table_info(chegadas)').all() as { name: string }[]).map((c) => c.name)
+  if (!tem.includes('respostas')) bd.exec("alter table chegadas add column respostas text not null default '[]'")
+  if (!tem.includes('formulario_id')) bd.exec('alter table chegadas add column formulario_id integer')
+  bd.exec('create index if not exists chegadas_formulario on chegadas(formulario_id, em)')
   return { nome, arquivo, bd, prontas: new Map(), dentro: false }
 }
 const local = new AsyncLocalStorage<Banco>()
@@ -154,6 +178,6 @@ export function copiar(nome: string) {
 export function esvaziar() {
   const { bd } = banco()
   bd.exec('pragma foreign_keys = off')
-  for (const t of ['ajustes', 'comissoes', 'reunioes', 'voltas', 'propostas', 'peg_gastos', 'uso', 'peg_falas', 'peg_conversas', 'entregas', 'avisos', 'conquistas', 'missoes', 'atividades', 'negocios', 'leads', 'sessoes', 'historico', 'pessoas', 'cargos', 'empresa']) bd.exec(`delete from ${t}`)
+  for (const t of ['ajustes', 'formularios', 'chegadas', 'comissoes', 'reunioes', 'voltas', 'propostas', 'peg_gastos', 'uso', 'peg_falas', 'peg_conversas', 'entregas', 'avisos', 'conquistas', 'missoes', 'atividades', 'negocios', 'leads', 'sessoes', 'historico', 'pessoas', 'cargos', 'empresa']) bd.exec(`delete from ${t}`)
   bd.exec('pragma foreign_keys = on')
 }

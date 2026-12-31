@@ -1,20 +1,26 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { haQuanto, hoje, hora } from '../../shared/datas.ts'
 import { plural, primeiroNome } from '../../shared/numeros.ts'
-import type { Proposta } from '../../server/peg.ts'
+import type { Proposta } from '../../server/peg-base.ts'
 import { type Resposta, buscarFora, cliente, pedir, useFazer, useVer } from '../kit/api.ts'
 import { dizer } from '../kit/ditos.tsx'
 import { useEu } from '../kit/eu.tsx'
+import { Escrito, paraCopiar } from '../kit/escrito.tsx'
 import { Icone } from '../marca/icone.tsx'
 import { type Humor, Pegaso } from '../marca/peg.tsx'
 
-type Cartao = Proposta & { feito?: 'sim' | 'nao' | 'indo' }
+type Cartao = Proposta & { feito?: 'sim' | 'nao' | 'indo'; id?: number }
 type Fala = { de: 'eu' | 'peg'; texto: string; erro?: boolean; creditos?: number; cartoes?: Cartao[] }
-const SUGESTOES = ['Quem eu ligo hoje?', 'Como foi a semana?', 'Quais negócios estão parados?', 'Qual o melhor horário para ligar?', 'Me lembre amanhã às 9h de revisar a fila']
+const SUGESTOES = ['Me dê ideias para vender mais', 'Quem eu ligo hoje?', 'Abrir os formulários', 'Como foi a semana?', 'Me lembre amanhã às 9h de revisar a fila']
+const lerDireto = (chave: string) => { try { return localStorage.getItem(chave) === '1' } catch { return false } }
 
-/** O botão da Peg no canto e a conversa que abre dele. */
+/** O botão do Pégaso no canto e a conversa que abre dele. */
 export function Peg() {
+  const eu = useEu()
+  const ir = useNavigate()
+  const chaveDireto = `peg-direto-${eu.id}`
+  const [direto, setDireto] = useState(() => lerDireto(chaveDireto))
   const [aberta, setAberta] = useState(false)
   const [vendo, setVendo] = useState<'conversa' | 'historico'>('conversa')
   const [id, setId] = useState<number | null>(null)
@@ -22,10 +28,11 @@ export function Peg() {
   const [texto, setTexto] = useState('')
   const [indo, setIndo] = useState(false)
   const [falando, setFalando] = useState(false)
-  const [teste, setTeste] = useState(false)
   const plano = useVer('plano', {}, aberta).data
   const resta = plano?.ia ? Math.max(0, plano.creditos - plano.gasto.creditos) : null
   const fim = useRef<HTMLDivElement>(null)
+  const caixa = useRef<HTMLTextAreaElement>(null)
+  const form = useRef<HTMLFormElement>(null)
   // trocar de conversa no meio de uma pergunta descarta a resposta que ainda ia chegar na tela
   const vez = useRef(0)
   const humor: Humor = indo ? 'pensando' : falando ? 'falando' : 'parada'
@@ -58,20 +65,27 @@ export function Peg() {
       void cliente.invalidateQueries({ queryKey: ['plano'] })
       if (vez.current !== minha) return
       setId(r.conversa)
-      setTeste(!r.ia)
-      setFalas((l) => [...l, { de: 'peg', texto: r.texto, creditos: r.creditos, cartoes: r.propostas }])
+      // no modo direto, o que é leve já sai fazendo; o resto continua esperando o botão
+      const cartoes: Cartao[] = r.propostas.map((c) => (direto && c.leve ? { ...c, feito: 'indo' } : c))
+      const i = falas.length + 1
+      setFalas((l) => [...l, { de: 'peg', texto: r.texto, creditos: r.creditos, cartoes }])
+      if (r.ir) {
+        void ir(r.ir.rota)
+        if (innerWidth < 860) setAberta(false)
+      }
+      for (const [k, c] of cartoes.entries()) if (c.feito === 'indo') await confirmar(i, k, c)
     } catch (e) {
       if (vez.current === minha) setFalas((l) => [...l, { de: 'peg', texto: (e as Error).message, erro: true }])
     } finally {
       if (vez.current === minha) setIndo(false)
     }
   }
-  const marcar = (i: number, k: number, feito: Cartao['feito']) => setFalas((l) => l.map((f, x) => (x === i ? { ...f, cartoes: f.cartoes?.map((c, y) => (y === k ? { ...c, feito } : c)) } : f)))
+  const marcar = (i: number, k: number, feito: Cartao['feito'], id?: number) => setFalas((l) => l.map((f, x) => (x === i ? { ...f, cartoes: f.cartoes?.map((c, y) => (y === k ? { ...c, feito, id } : c)) } : f)))
   const confirmar = async (i: number, k: number, c: Cartao) => {
     marcar(i, k, 'indo')
     try {
-      const r = await pedir<{ aviso?: string }>(`fazer/${c.nome}`, c.dados)
-      marcar(i, k, 'sim')
+      const r = await pedir<{ aviso?: string; id?: number }>(`fazer/${c.nome}`, c.dados)
+      marcar(i, k, 'sim', r.id)
       dizer(r.aviso || 'Feito')
       void cliente.invalidateQueries()
     } catch (e) {
@@ -82,22 +96,29 @@ export function Peg() {
   const enviar = (e: FormEvent) => {
     e.preventDefault()
     void perguntar(texto)
+    caixa.current?.focus()
+  }
+  // no computador, Enter envia e Shift+Enter quebra a linha; no celular, Enter quebra e o botão envia
+  const tecla = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing || matchMedia('(pointer: coarse)').matches) return
+    e.preventDefault()
+    form.current?.requestSubmit()
   }
 
   if (!aberta)
     return (
       <>
       <ResumoDoDia conversar={() => setAberta(true)} />
-      <button type="button" className="peg-botao" onClick={() => setAberta(true)} aria-label="Falar com a Peg" title="Peg">
+      <button type="button" className="peg-botao" onClick={() => setAberta(true)} aria-label="Falar com o Pégaso" title="Pégaso">
         <Pegaso t={48} />
       </button>
       </>
     )
   return (
-    <aside className="peg" aria-label="Conversa com a Peg" onKeyDown={(e) => e.key === 'Escape' && setAberta(false)}>
+    <aside className="peg" aria-label="Conversa com o Pégaso" onKeyDown={(e) => e.key === 'Escape' && setAberta(false)}>
       <header>
         <Pegaso t={44} humor={humor} />
-        <strong>Peg{resta !== null && <small data-pouco={resta < plano!.creditos * 0.15 || undefined}>{plural(resta, 'crédito', 'créditos')}</small>}</strong>
+        <strong>Pégaso{resta !== null && <small data-pouco={resta < plano!.creditos * 0.15 || undefined}>{plural(resta, 'crédito', 'créditos')}</small>}</strong>
         <button type="button" className="botao limpo menor" aria-pressed={vendo === 'historico'} onClick={() => setVendo(vendo === 'historico' ? 'conversa' : 'historico')} aria-label="Histórico de conversas" title="Histórico"><Icone nome="relogio" t={18} /></button>
         <button type="button" className="botao limpo menor" onClick={() => trocar(null, [])} aria-label="Nova conversa" title="Nova conversa"><Icone nome="mais" t={16} /></button>
         <button type="button" className="botao limpo menor" onClick={() => setAberta(false)} aria-label="Fechar" title="Fechar"><Icone nome="fechar" t={14} /></button>
@@ -107,31 +128,34 @@ export function Peg() {
           <div className="peg-falas" role="log" aria-live="polite">
             {!falas.length && (
               <>
-                <p className="peg-fala">Oi, eu sou a Peg. Consulto a fila, os leads, os negócios, a agenda, os clientes, a equipe e o histórico de cada empresa. Escrevo mensagens e deixo lembretes, reuniões e anotações prontos para você confirmar.</p>
+                <p className="peg-fala">Oi, eu sou o Pégaso. Abro telas, cadastro empresas, registro ligações, abro e movo negócios, marco reuniões e lembretes, crio e mudo formulários e dou ideias com os seus números. Peça como você falaria.</p>
                 <Resumo />
                 <div className="peg-sugestoes">{SUGESTOES.map((s) => <button key={s} type="button" className="botao menor" onClick={() => perguntar(s)}>{s}</button>)}</div>
               </>
             )}
             {falas.map((f, i) => (
               <div key={i} className="peg-vez" data-eu={f.de === 'eu' || undefined}>
-                <p className="peg-fala" data-eu={f.de === 'eu' || undefined} data-erro={f.erro || undefined}>{f.texto}</p>
+                <div className="peg-fala" data-eu={f.de === 'eu' || undefined} data-erro={f.erro || undefined}>{f.de === 'eu' ? f.texto : <Escrito t={f.texto} />}</div>
                 {f.cartoes?.map((c, k) => (
                   <div key={k} className="peg-cartao" data-feito={c.feito}>
                     <p>{c.resumo}</p>
-                    {c.feito === 'sim' ? <span><Icone nome="confere" t={14} />Feito</span> : c.feito === 'nao' ? <span>Deixado de lado</span> : <span><button type="button" className="botao principal menor" disabled={c.feito === 'indo'} onClick={() => confirmar(i, k, c)}>Confirmar</button><button type="button" className="botao menor" disabled={c.feito === 'indo'} onClick={() => marcar(i, k, 'nao')}>Agora não</button></span>}
+                    {c.feito === 'sim' ? <span><Icone nome="confere" t={14} />Feito{c.abre && <Link className="elo" to={/[=/]$/.test(c.abre) ? c.abre + (c.id ?? '') : c.abre} onClick={() => innerWidth < 860 && setAberta(false)}>Abrir</Link>}</span> : c.feito === 'nao' ? <span>Deixado de lado</span> : <span><button type="button" className="botao principal menor" disabled={c.feito === 'indo'} onClick={() => confirmar(i, k, c)}>Confirmar</button><button type="button" className="botao menor" disabled={c.feito === 'indo'} onClick={() => marcar(i, k, 'nao')}>Agora não</button></span>}
                   </div>
                 ))}
-                {f.de === 'peg' && !f.erro && <div className="peg-pe">{!!f.creditos && <span>Gastou {plural(f.creditos, 'crédito', 'créditos')}</span>}<button type="button" className="peg-copiar" onClick={() => navigator.clipboard.writeText(f.texto).then(() => dizer('Copiado'), () => dizer('Não consegui copiar', { mal: true }))}><Icone nome="copiar" t={12} />Copiar</button></div>}
+                {f.de === 'peg' && !f.erro && <div className="peg-pe">{!!f.creditos && <span>Gastou {plural(f.creditos, 'crédito', 'créditos')}</span>}<button type="button" className="peg-copiar" onClick={() => navigator.clipboard.writeText(paraCopiar(f.texto)).then(() => dizer('Copiado'), () => dizer('Não consegui copiar', { mal: true }))}><Icone nome="copiar" t={12} />Copiar</button></div>}
               </div>
             ))}
             {indo && <p className="peg-fala q">Consultando</p>}
             <div ref={fim} />
           </div>
-          <form onSubmit={enviar}>
-            <input className="entrada" aria-label="Sua mensagem" placeholder={resta === 0 ? 'Os créditos voltam no dia 1º' : 'Peça algo à Peg'} disabled={resta === 0} maxLength={1000} autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} />
+          <form ref={form} onSubmit={enviar}>
+            <textarea ref={caixa} className="entrada" rows={1} aria-label="Sua mensagem" title="Enter envia, Shift+Enter quebra a linha" placeholder={resta === 0 ? 'Os créditos voltam no dia 1º' : 'Peça algo ao Pégaso'} disabled={resta === 0} maxLength={2000} autoFocus value={texto} onChange={(e) => setTexto(e.target.value)} onKeyDown={tecla} />
             <button type="submit" className="botao principal" disabled={indo || !texto.trim()} aria-label="Enviar"><Icone nome="seta" t={16} /></button>
           </form>
-          <small className="q">{teste ? 'Modo de teste, sem IA: respostas prontas.' : 'Respostas feitas por IA podem errar. O que você digita vai ao DeepSeek, na China.'}</small>
+          <button type="button" className="peg-direto" role="switch" aria-checked={direto} title="Vendas, perdas, avisos para todos e o que o público vê sempre pedem o seu sim" onClick={() => { setDireto(!direto); try { localStorage.setItem(chaveDireto, direto ? '0' : '1') } catch {} }}>
+            <span>Fazer sem pedir confirmação</span>
+            <i aria-hidden="true"><b /></i>
+          </button>
         </>
       )}
     </aside>
@@ -167,7 +191,7 @@ function ResumoDoDia({ conversar }: { conversar: () => void }) {
     <section className="peg-dia" aria-label="Resumo do dia">
       <header><strong>{h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'}, {primeiroNome(eu.nome)}</strong><button type="button" className="botao limpo menor" aria-label="Fechar o resumo" onClick={() => setMostra(false)}><Icone nome="fechar" t={12} /></button></header>
       <Resumo aoIr={() => setMostra(false)} />
-      <button type="button" className="botao menor" onClick={() => { setMostra(false); conversar() }}>Conversar com a Peg</button>
+      <button type="button" className="botao menor" onClick={() => { setMostra(false); conversar() }}>Conversar com o Pégaso</button>
     </section>
   )
 }
@@ -185,7 +209,7 @@ function Historico({ atual, abrir }: { atual: number | null; abrir: (id: number 
   }
   if (q.isError) return <p className="peg-falas">{q.error.message}</p>
   if (!q.data) return <div className="peg-falas q">Carregando</div>
-  if (!q.data.length) return <p className="peg-falas q">As conversas com a Peg aparecem aqui. Só você vê as suas.</p>
+  if (!q.data.length) return <p className="peg-falas q">As conversas com o Pégaso aparecem aqui. Só você vê as suas.</p>
   return (
     <ul className="peg-falas peg-historico">
       {q.data.map((c) => (

@@ -125,14 +125,14 @@ function PlanoEUso() {
         {(p) => (
           <div className="pilha">
             {p.muda ? <Opcoes rotulo="Plano" valor={p.id} aoMudar={(plano) => plano !== p.id && !trocar.indo && trocar.rodar({ plano })} opcoes={PLANOS} /> : <p>Plano {p.nome}</p>}
-            {([['empresas', 'Empresas com e-mail', p.casa], ['creditos', 'Créditos da Peg', p.ia]] as const).map(([k, nome, ligado]) => (
+            {([['empresas', 'Empresas com e-mail', p.casa], ['creditos', 'Créditos do Pégaso', p.ia]] as const).map(([k, nome, ligado]) => (
               <div key={k} className="uso">
                 <span>{nome}</span><strong>{ligado ? `${inteiro(p.gasto[k])} de ${inteiro(p[k])}` : 'Sem chave no servidor'}</strong>
                 <meter min={0} max={p[k]} high={p[k] * 0.85} value={p.gasto[k]} aria-label={nome} />
               </div>
             ))}
             {p.pessoas.length > 0 && <ul className="linhas">{p.pessoas.map((x) => <li key={x.id}><strong>{nomeCurto(x.nome)}</strong><span className="q">{plural(x.n, 'crédito', 'créditos')}</span></li>)}</ul>}
-            {p.ia && <p className="q">A Peg gasta 1 crédito a cada mil tokens que a IA lê ou escreve. Pedido curto gasta pouco. O resumo do dia não gasta.</p>}
+            {p.ia && <p className="q">O Pégaso gasta 1 crédito a cada mil tokens que a IA lê ou escreve. Pedido curto gasta pouco. O resumo do dia não gasta.</p>}
             {saldo.data && <p className="q">Saldo na Casa dos Dados: {inteiro(saldo.data.total)}{saldo.data.vence ? `, vence em ${comAno(saldo.data.vence)}` : ''}.</p>}
             <p className="q">A conta zera todo dia 1º.{p.muda ? ' Ainda não há cobrança: trocar de plano só muda os limites.' : ''}</p>
           </div>

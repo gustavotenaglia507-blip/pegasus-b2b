@@ -9,7 +9,11 @@ const { montar } = await import('../server/sessao.ts')
 const { hoje } = await import('../shared/datas.ts')
 const { rodar, todos, um, numero } = await import('../server/bd.ts')
 
-const perguntar = (id: number, texto: string, conversa?: number) => fora['peg.perguntar'](montar(id)!, { texto, conversa })
+// cada pergunta do teste chega um minuto depois da outra, para não bater no limite por minuto
+const relogio = Date.now
+let minutos = 0
+Date.now = () => relogio() + 61_000 * minutos
+const perguntar = (id: number, texto: string, conversa?: number) => (minutos++, 0) || fora['peg.perguntar'](montar(id)!, { texto, conversa })
 type Pedido = { messages: { role: string; content: string }[] }
 /** Finge o DeepSeek: primeiro chama a ferramenta, depois responde com o que `fim` disser. */
 async function comIA<T>(nome: string, args: object, fim: (saida: string) => string, f: (enviado: string[]) => Promise<T>) {
@@ -35,7 +39,7 @@ before(() => {
   rodar("update leads set proximo_em = ?, etapa = 'contato' where id = (select id from leads where dono_id = 7 and etapa in ('novo','contato') limit 1)", hoje())
 })
 
-test('sem chave a Peg responde em modo de teste com os dados do sistema', async () => {
+test('sem chave o Pégaso responde em modo de teste com os dados do sistema', async () => {
   const r = await perguntar(7, 'Quem eu ligo hoje?')
   assert.equal(r.ia, false)
   assert.match(r.texto, /para falar hoje|terminou/)
@@ -128,4 +132,77 @@ test('créditos: cobra pelo tamanho, não cobra falha, para no fim e mostra o ga
     if (antes === undefined) delete process.env.DEEPSEEK_API_KEY
     else process.env.DEEPSEEK_API_KEY = antes
   }
+})
+
+test('sem chave, pedidos diretos deixam a ação certa pronta, e ela roda com as regras de sempre', async () => {
+  const pedir = async (t: string, quem = 1) => (await perguntar(quem, t))
+  const fazer = (p: { nome: string; dados: unknown }, quem = 1) => (todas as unknown as Record<string, (c: unknown, a: unknown) => { id?: number }>)[p.nome](montar(quem)!, p.dados)
+  const um_so = async (t: string, nome: string, quem = 1) => { const r = await pedir(t, quem); assert.equal(r.propostas[0]?.nome, nome, `${t} => ${r.texto}`); return r.propostas[0] }
+  const novo = await um_so('Criar lead Padaria São João, 11 98888-7777, contato Rita Lemos, em Campinas', 'lead.criar')
+  assert.deepEqual(novo.dados.lead, { empresa: 'Padaria São João', telefone: '11 98888-7777', contato: 'Rita Lemos', cidade: 'Campinas' })
+  const antes = numero('select count(*) from leads')
+  const { id } = fazer(novo)
+  assert.equal(numero('select count(*) from leads'), antes + 1)
+  // sem acento e com artigo também acha
+  assert.equal((await pedir('abrir a padaria sao joao')).ir?.rota, `/leads?lead=${id}`)
+  assert.equal((await pedir('Pégaso, me leva para o campo de vendas')).ir?.rota, '/vendas')
+  assert.equal((await pedir('Abrir os formulários')).ir?.rota, '/formularios')
+  const ligou = await um_so('falei com a Padaria São João: pediu para voltar com preço', 'lead.contato')
+  assert.deepEqual([ligou.dados.resultado, ligou.dados.texto, ligou.leve], ['conversou', 'Pediu para voltar com preço', true])
+  assert.equal((await um_so('Padaria São João não atendeu', 'lead.contato')).dados.resultado, 'sem_resposta')
+  assert.match((await pedir('abrir negócio com a Padaria São João')).texto, /De quanto/)
+  const neg = await um_so('Abrir negócio com a Padaria São João de R$ 2.500', 'negocio.criar')
+  assert.equal(neg.dados.valor, 250_000)
+  fazer(neg)
+  const move = await um_so('passar Padaria São João para negociação', 'negocio.mover')
+  assert.equal(move.dados.etapa, 'negociacao')
+  const reuniao = await um_so('marcar reunião com a Padaria São João amanhã às 14h30 sobre o contrato', 'reuniao.marcar')
+  assert.match(String(reuniao.dados.em), /T14:30:00$/)
+  assert.equal(reuniao.dados.pauta, 'o contrato')
+  const nota = await um_so('Anotar em Padaria São João: abre às 6h todo dia 5', 'negocio.registrar')
+  assert.equal(nota.dados.texto, 'Abre às 6h todo dia 5')
+  // vender e perder nunca rodam sozinhos
+  assert.equal((await um_so('perdi a Padaria São João por preço', 'negocio.perder')).leve, false)
+  const venda = await um_so('vendi para a Padaria São João por 3 mil', 'negocio.ganhar')
+  assert.deepEqual([venda.dados.valor, venda.leve], [300_000, false])
+  fazer(venda)
+  const lembra = await um_so('Me lembre amanhã às 9h de revisar a fila', 'aviso.agendar')
+  assert.deepEqual([lembra.dados.titulo, String(lembra.dados.primeira_em).slice(11, 16), lembra.leve], ['Revisar a fila', '09:00', true])
+  assert.match((await pedir('me lembre de ligar')).texto, /Quando/)
+  assert.equal((await um_so('avisar a equipe que a meta mudou', 'aviso.agendar')).leve, false)
+  assert.match((await pedir('me dê ideias')).texto, /Pelos seus números:\n• /)
+  assert.match((await pedir('blá blá')).texto, /Não entendi/)
+})
+test('o Pégaso cria e muda formulários, e abrir ao público sempre pede confirmação', async () => {
+  const { acoes: f } = await import('../server/formulario.ts')
+  const { formularios } = await import('../server/formulario.ts')
+  const p = (await perguntar(1, 'criar formulário de orçamento')).propostas[0]
+  f['formulario.salvar'](montar(1)!, p.dados as never)
+  assert.deepEqual([formularios()[0].nome, formularios()[0].ativo], ['Orçamento', false])
+  const cor = (await perguntar(1, 'mudar a cor do formulário para verde')).propostas[0]
+  assert.equal(cor.leve, true)
+  f['formulario.ajustar'](montar(1)!, cor.dados as never)
+  assert.equal(formularios()[0].estilo.capa, '#1f7a4d')
+  const titulo = (await perguntar(1, 'trocar o título do formulário de orçamento para Quanto custa?')).propostas[0]
+  f['formulario.ajustar'](montar(1)!, titulo.dados as never)
+  assert.equal(formularios()[0].titulo, 'Quanto custa')
+  const abre = (await perguntar(1, 'publicar formulário orçamento')).propostas[0]
+  assert.equal(abre.leve, false)
+  f['formulario.ajustar'](montar(1)!, abre.dados as never)
+  // no ar, qualquer mudança aparece para quem é de fora
+  assert.equal((await perguntar(1, 'mudar o tema do formulário para noite')).propostas[0].leve, false)
+  await assert.rejects(perguntar(7, 'publicar formulário orçamento'), /não muda/)
+  assert.throws(() => f['formulario.ajustar'](montar(7)!, abre.dados as never), /não muda/)
+})
+test('com IA, as ferramentas novas agem e não mandam nome de empresa para fora', async () => {
+  rodar('delete from uso')
+  const l = um<{ id: number; empresa: string }>("select id, empresa from leads l where dono_id = 7 and etapa = 'contato' limit 1")!
+  for (const [nome, args, acao] of [['preparar_negocio', { empresa: `[empresa ${l.id}]`, valor: 2500 }, 'negocio.criar'], ['preparar_contato', { empresa: l.empresa, canal: 'whatsapp', resultado: 'interessado' }, 'lead.contato'], ['preparar_venda', { empresa: `[empresa ${l.id}]` }, ''], ['abrir_empresa', { empresa: `[empresa ${l.id}]` }, ''], ['ideias', {}, '']] as const)
+    await comIA(nome, args, () => 'ok', async (enviado) => {
+      const r = await perguntar(7, 'Faça')
+      assert.equal(r.propostas[0]?.nome ?? '', acao, nome)
+      if (nome === 'preparar_negocio') assert.equal(r.propostas[0].dados.valor, 250_000)
+      if (nome === 'abrir_empresa') assert.equal(r.ir?.rota, `/leads?lead=${l.id}`)
+      if (nome !== 'preparar_contato') assert.ok(!enviado.join('').includes(l.empresa), nome)
+    })
 })

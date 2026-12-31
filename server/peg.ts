@@ -1,14 +1,15 @@
 /**
- * Peg, a assistente. Consulta sozinha; para mudar algo, só prepara, e quem confirma é a pessoa.
+ * Pégaso, o assistente. Consulta e abre telas sozinho; para mudar algo, só prepara, e quem confirma é a pessoa.
  * Usa as mesmas consultas e ações das telas, então vale a permissão do cargo de quem pergunta.
  *
- * Com DEEPSEEK_API_KEY (no arquivo .env), quem responde é o DeepSeek. Sem a chave, respostas prontas para testar.
+ * Com DEEPSEEK_API_KEY (no arquivo .env), quem responde é o DeepSeek. Sem a chave, ele entende pedidos diretos (peg-comandos.ts).
  * Para o DeepSeek, empresa, contato, colega e anotação viram códigos ([empresa 12]) e o texto de verdade volta só aqui.
  * Telefone e e-mail nunca vão. O que a pessoa digita vai como foi escrito.
  */
-import { ETAPAS_NEGOCIO, type EtapaNegocio, etapaNegocio, nomeCanal } from '../shared/comercial.ts'
-import { SEMANA, agora, diaDaSemana, hoje, quando } from '../shared/datas.ts'
-import { plural, primeiroNome, reais } from '../shared/numeros.ts'
+import { ETAPAS_NEGOCIO, type EtapaNegocio, RESULTADOS, etapaNegocio, nomeCanal } from '../shared/comercial.ts'
+import { ARRANJOS, DESENHOS, MODELOS, RITMOS, TEMAS } from '../shared/formulario.ts'
+import { SEMANA, agora, diaDaSemana, hoje } from '../shared/datas.ts'
+import { plural, reais } from '../shared/numeros.ts'
 import { achar } from './validar.ts'
 import { banco, inserir, rodar, todos, transacao, um } from './bd.ts'
 import { consultas as equipe } from './equipe.ts'
@@ -16,8 +17,11 @@ import { consultas as leads } from './leads.ts'
 import { consultas as painel } from './painel.ts'
 import { emCreditos } from '../shared/planos.ts'
 import { consultas as clientes } from './clientes.ts'
-import { motivoVolta } from '../shared/clientes.ts'
+import { MOTIVOS_VOLTA, motivoVolta } from '../shared/clientes.ts'
 import { creditos } from './planos.ts'
+import * as fazer from './peg-acoes.ts'
+import { type Proposta, type Sala, codigo, novaSala, qual, revelar } from './peg-base.ts'
+import { comando } from './peg-comandos.ts'
 import { consultas as reunioes } from './reunioes.ts'
 import type { Ctx } from './sessao.ts'
 import * as v from './validar.ts'
@@ -26,41 +30,7 @@ import { consultas as vendas } from './vendas.ts'
 
 const URL_IA = 'https://api.deepseek.com/chat/completions'
 type Fala = { de: 'eu' | 'peg'; texto: string; cru: string }
-/** O que a Peg deixa pronto. A tela mostra o resumo e só chama a ação depois do "Confirmar". */
-export type Proposta = { nome: 'aviso.agendar' | 'lead.editar' | 'negocio.registrar' | 'negocio.mover' | 'reuniao.marcar'; dados: Record<string, unknown>; resumo: string }
-type Tipo = 'empresa' | 'contato' | 'nome' | 'pessoa' | 'nota'
-type Sala = { nomes: Map<string, string>; propostas: Proposta[] }
-
-const codigo = (s: Sala, tipo: Tipo, id: number, nome: string) => {
-  if (!nome) return ''
-  const c = `[${tipo} ${id}]`
-  s.nomes.set(c, nome)
-  return c
-}
-/** Troca os códigos pelo texto. Código de conversa antiga é buscado de novo, com a permissão de quem pergunta. */
-function revelar(ctx: Ctx, texto: string, s: Sala) {
-  const proprio = texto.replace(/\[meu nome\]/g, () => primeiroNome(ctx.eu.nome)).replace(/\[nossa empresa\]/g, () => um<{ nome: string }>('select nome from empresa')?.nome ?? '')
-  return proprio.replace(/\[(empresa|contato|nome|pessoa|nota) (\d+)\]/g, (c, tipo: Tipo, n: string) => {
-    const ja = s.nomes.get(c)
-    if (ja) return ja
-    const id = Number(n)
-    try {
-      if (tipo === 'pessoa') return um<{ nome: string }>('select nome from pessoas where id = ?', id)?.nome ?? 'alguém'
-      if (tipo === 'nota') {
-        const a = um<{ texto: string; lead_id: number | null }>('select texto, lead_id from atividades where id = ?', id)
-        if (!a?.lead_id) return '(anotação)'
-        leads.lead(ctx, { id: a.lead_id })
-        return a.texto
-      }
-      if (tipo === 'nome') return primeiroNome(leads.lead(ctx, { id }).contato) || '(sem nome)'
-      return leads.lead(ctx, { id })[tipo] || '(sem nome)'
-    } catch {
-      return tipo === 'nota' ? '(anotação)' : '(sem acesso)'
-    }
-  })
-}
-
-// ---------- o que a Peg consegue ver ----------
+// ---------- o que o Pégaso consegue ver ----------
 function fila(ctx: Ctx, s: Sala) {
   const d = leads.fila(ctx, {})
   return {
@@ -77,7 +47,7 @@ function buscar(ctx: Ctx, s: Sala, termo: string) {
 }
 function resultado(ctx: Ctx, periodo: string) {
   const d = painel.painel(ctx, { periodo: ['semana', 'trimestre'].includes(periodo) ? periodo : 'mes' })
-  return { periodo: d.periodo.id, vendido: reais(d.vendido), meta: reais(d.meta), projecao_neste_ritmo: reais(d.ritmo.projecao), vendas: d.numeros.vendas[0], vendas_no_periodo_anterior: d.numeros.vendas[1], conversas: d.numeros.conversas[0], conversas_no_periodo_anterior: d.numeros.conversas[1], dias_uteis_que_faltam: d.faltam }
+  return { de_quem: ctx.gere ? 'a equipe inteira que você vê, somada; não é de uma pessoa' : 'só seus', periodo: d.periodo.id, vendido: reais(d.vendido), meta: reais(d.meta), projecao_neste_ritmo: reais(d.ritmo.projecao), vendas: d.numeros.vendas[0], vendas_no_periodo_anterior: d.numeros.vendas[1], conversas: d.numeros.conversas[0], conversas_no_periodo_anterior: d.numeros.conversas[1], dias_uteis_que_faltam: d.faltam }
 }
 function negocios(ctx: Ctx, s: Sala) {
   const d = vendas.vendas(ctx, {})
@@ -99,7 +69,7 @@ function fechados(ctx: Ctx, s: Sala) {
 }
 function ranking(ctx: Ctx, s: Sala, periodo: string) {
   const d = equipe.ranking(ctx, { periodo: ['mes', 'trimestre'].includes(periodo) ? periodo : 'semana' })
-  return d.pessoas.slice(0, 20).map((p, i) => ({ posicao: i + 1, pessoa: codigo(s, 'pessoa', p.id, p.nome), pontos: p.pontos, nivel: p.nivel }))
+  return d.pessoas.slice(0, 20).map((p, i) => ({ posicao: i + 1, pessoa: codigo(s, 'pessoa', p.id, p.nome), pontos: p.pontos, nivel: p.nivel, posicao_no_periodo_anterior: p.antes, ...(p.conta && { contatos: p.conta.atividades, conversas: p.conta.conversas, reunioes: p.conta.reunioes, propostas: p.conta.propostas, vendas: p.conta.vendas }) }))
 }
 function agenda(ctx: Ctx, s: Sala) {
   const d = reunioes.agenda(ctx, {})
@@ -114,17 +84,6 @@ function quandoLigar(ctx: Ctx) {
   const d = leads.fila(ctx, {})
   return { ligacoes_por_hora_em_90_dias: d.horas, canais_em_30_dias: d.canais }
 }
-/** Aceita o código ou o nome. Com mais de uma empresa parecida, devolve a lista para a Peg perguntar qual. */
-function qual(ctx: Ctx, s: Sala, x: unknown): { lead: ReturnType<typeof leads.lead> } | { erro: string; parecidas?: unknown } {
-  const t = String(x ?? '').trim()
-  const id = /^\[?(?:(?:empresa|contato) )?(\d+)\]?$/.exec(t)?.[1]
-  if (id) return { lead: leads.lead(ctx, { id: Number(id) }) }
-  if (t.length < 2) return { erro: 'diga qual empresa' }
-  const d = buscar(ctx, s, t)
-  if (!d.achados) return { erro: 'nenhuma empresa com esse nome' }
-  if (d.achados > 1) return { erro: 'há mais de uma; pergunte qual', parecidas: d.primeiros }
-  return { lead: leads.lead(ctx, { id: Number(/\d+/.exec(d.primeiros[0].empresa)![0]) }) }
-}
 function historico(ctx: Ctx, s: Sala, empresa: unknown) {
   const q = qual(ctx, s, empresa)
   if (!('lead' in q)) return q
@@ -138,52 +97,11 @@ function historico(ctx: Ctx, s: Sala, empresa: unknown) {
   }
 }
 
-// ---------- o que a Peg deixa pronto ----------
-const propor = (s: Sala, p: Proposta) => {
-  if (s.propostas.length >= 5) return { erro: 'no máximo 5 por vez' }
-  s.propostas.push(p)
-  return { pronto: true, aviso: 'Ainda NÃO foi feito. A pessoa precisa apertar Confirmar no cartão que aparece embaixo da sua resposta.' }
-}
-function lembrete(ctx: Ctx, s: Sala, a: Record<string, unknown>) {
-  const em = v.momento(a.quando)
-  if (em <= agora()) return { erro: 'esse horário já passou' }
-  const titulo = v.texto(revelar(ctx, String(a.titulo ?? ''), s), 'o título', 100)
-  return propor(s, { nome: 'aviso.agendar', dados: { titulo, texto: '', publico: 'eu', repete: 'nunca', primeira_em: em }, resumo: `Lembrete para você, ${quando(em)}: ${titulo}` })
-}
-function anotar(ctx: Ctx, s: Sala, a: Record<string, unknown>) {
-  const q = qual(ctx, s, a.empresa)
-  if (!('lead' in q)) return q
-  const l = q.lead
-  const texto = v.texto(revelar(ctx, String(a.texto ?? ''), s), 'a anotação', 1000)
-  const negocio = l.negocios.find((n) => n.situacao === 'aberto')
-  if (negocio) return propor(s, { nome: 'negocio.registrar', dados: { id: negocio.id, tipo: 'nota', texto }, resumo: `Anotar em ${l.empresa}: ${texto}` })
-  const nota = [l.nota, texto].filter(Boolean).join('\n')
-  if (nota.length > 2000) return { erro: 'a anotação dessa empresa já está cheia' }
-  return propor(s, { nome: 'lead.editar', dados: { id: l.id, lead: { nota } }, resumo: `Anotar em ${l.empresa}: ${texto}` })
-}
-function mover(ctx: Ctx, s: Sala, a: Record<string, unknown>) {
-  const q = qual(ctx, s, a.empresa)
-  if (!('lead' in q)) return q
-  const etapa = v.opcao(a.etapa, ETAPAS_NEGOCIO.map((e) => e.id), 'a etapa') as EtapaNegocio
-  const n = q.lead.negocios.find((x) => x.situacao === 'aberto')
-  if (!n) return { erro: 'essa empresa não tem negócio aberto' }
-  if (n.etapa === etapa) return { erro: 'o negócio já está nessa etapa' }
-  return propor(s, { nome: 'negocio.mover', dados: { id: n.id, etapa }, resumo: `Passar ${q.lead.empresa} de ${etapaNegocio(n.etapa as EtapaNegocio).nome} para ${etapaNegocio(etapa).nome}` })
-}
-
-function reuniao(ctx: Ctx, s: Sala, a: Record<string, unknown>) {
-  const q = qual(ctx, s, a.empresa)
-  if (!('lead' in q)) return q
-  const em = v.momento(a.quando)
-  if (em <= agora()) return { erro: 'esse horário já passou' }
-  const pauta = v.livre(revelar(ctx, String(a.assunto ?? ''), s), 500)
-  return propor(s, { nome: 'reuniao.marcar', dados: { lead: q.lead.id, em, duracao: 30, pauta }, resumo: `Reunião com ${q.lead.empresa}, ${quando(em)}${pauta ? `: ${pauta}` : ''}` })
-}
-
 // ---------- sem chave: respostas prontas ----------
-function pronta(ctx: Ctx, pergunta: string): string {
+function pronta(ctx: Ctx, pergunta: string, s: Sala): string {
+  const feito = comando(ctx, s, pergunta)
+  if (feito) return feito
   const p = pergunta.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const s: Sala = { nomes: new Map(), propostas: [] }
   const termo = /(?:lead|empresa|ache|acha|achar|procure|procura|busque|busca)s?\s+(.{2,})/.exec(p)?.[1]?.replace(/[?!.]+$/, '')
   if (/negocio|funil|proposta/.test(p)) {
     const d = negocios(ctx, s)
@@ -204,42 +122,65 @@ function pronta(ctx: Ctx, pergunta: string): string {
     if (!d.achados) return `Não achei nada com "${termo}".`
     return revelar(ctx, `Achei ${plural(d.achados, 'lead', 'leads')}:\n${d.primeiros.slice(0, 5).map((l) => `• ${l.empresa}${l.cidade ? `, ${l.cidade}` : ''}`).join('\n')}`, s)
   }
-  return 'Estou no modo de teste. Pergunte "quem eu ligo hoje?", "como foi a semana?", "meus negócios" ou "buscar lead padaria".'
+  return 'Não entendi. Você pode pedir assim:\n• Abrir a prospecção\n• Me lembre amanhã às 9h de ligar para o contador\n• Criar lead Padaria Sol, 11 98888-7777, contato Rita\n• Abrir negócio com Padaria Sol de R$ 2.000\n• Passar Padaria Sol para proposta\n• Mudar a cor do formulário para verde\n• Me dê ideias'
 }
 
 // ---------- com chave: DeepSeek ----------
 const T = { type: 'string' }
 const PERIODO = { type: 'string', enum: ['semana', 'mes', 'trimestre'] }
 const EMPRESA = { type: 'string', description: 'O código, como [empresa 12], ou o nome que a pessoa disse' }
-const FERRAMENTAS: Record<string, { sobre: string; campos?: Record<string, unknown>; rodar: (ctx: Ctx, s: Sala, a: Record<string, unknown>) => unknown }> = {
+const MOMENTO = { type: 'string', description: 'AAAA-MM-DDTHH:MM' }
+const DIA = { type: 'string', description: 'AAAA-MM-DD' }
+const REAIS = { type: 'number', description: 'Em reais, como 2500 ou 99.9' }
+const COR = { type: 'string', description: '#rrggbb' }
+const CADASTRO = { contato: T, telefone: T, email: T, cidade: T, uf: T, segmento: T, site: T }
+/** `livres` são os campos que o Pégaso pode deixar de fora. */
+const FERRAMENTAS: Record<string, { sobre: string; campos?: Record<string, unknown>; livres?: Record<string, unknown>; rodar: (ctx: Ctx, s: Sala, a: Record<string, unknown>) => unknown }> = {
   fila_de_hoje: { sobre: 'Quem contatar hoje, na ordem, e quantos contatos há nos próximos dias.', rodar: fila },
   buscar_leads: { sobre: 'Procura no banco de leads por nome, ramo ou cidade.', campos: { termo: T }, rodar: (c, s, a) => buscar(c, s, String(a.termo ?? '')) },
   historico_da_empresa: { sobre: 'Tudo o que já aconteceu com uma empresa: contatos, respostas, anotações e negócios.', campos: { empresa: EMPRESA }, rodar: (c, s, a) => historico(c, s, a.empresa) },
   resultado: { sobre: 'Vendas, meta, ritmo e comparação com o período anterior.', campos: { periodo: PERIODO }, rodar: (c, _, a) => resultado(c, String(a.periodo)) },
   negocios_abertos: { sobre: 'Negócios em andamento, com valor, etapa, previsão e quais estão parados.', rodar: negocios },
   negocios_fechados: { sobre: 'O que foi vendido no mês e por que se perdeu negócio.', rodar: fechados },
-  ranking: { sobre: 'A classificação da equipe por pontos.', campos: { periodo: PERIODO }, rodar: (c, s, a) => ranking(c, s, String(a.periodo)) },
+  ranking: { sobre: 'A classificação da equipe por pontos, com contatos, conversas, reuniões, propostas e vendas de cada pessoa. Use para comparar pessoas.', campos: { periodo: PERIODO }, rodar: (c, s, a) => ranking(c, s, String(a.periodo)) },
   agenda: { sobre: 'Reuniões marcadas nas próximas duas semanas e as que já passaram sem resultado.', rodar: agenda },
   clientes_para_procurar: { sobre: 'Quem já comprou e está na hora de procurar: ver se deu certo, pedir indicação, vender de novo ou renovar.', rodar: voltar },
   quando_ligar: { sobre: 'Em que horas e canais as pessoas mais respondem.', rodar: (c) => quandoLigar(c) },
-  preparar_lembrete: { sobre: 'Deixa um lembrete pronto, só para a própria pessoa.', campos: { titulo: T, quando: { type: 'string', description: 'AAAA-MM-DDTHH:MM' } }, rodar: lembrete },
-  preparar_reuniao: { sobre: 'Deixa pronta uma reunião com uma empresa, na agenda do responsável por ela.', campos: { empresa: EMPRESA, quando: { type: 'string', description: 'AAAA-MM-DDTHH:MM' }, assunto: T }, rodar: reuniao },
-  preparar_anotacao: { sobre: 'Deixa uma anotação pronta para guardar em uma empresa.', campos: { empresa: EMPRESA, texto: T }, rodar: anotar },
-  preparar_mudanca_de_etapa: { sobre: 'Deixa pronta a mudança de etapa de um negócio aberto. Não serve para vender nem perder.', campos: { empresa: EMPRESA, etapa: { type: 'string', enum: ETAPAS_NEGOCIO.map((e) => e.id) } }, rodar: mover },
+  ideias: { sobre: 'Ideias do que fazer para vender mais, tiradas dos números da empresa, cada uma com o motivo. Use quando pedirem ideia ou sugestão, e some as suas.', rodar: (c) => fazer.ideias(c) },
+  formularios: { sobre: 'Os formulários públicos de contato, com perguntas e quantas respostas tiveram.', rodar: (c) => fazer.verFormularios(c) },
+  abrir_tela: { sobre: 'Leva a pessoa até uma tela, na hora.', campos: { tela: { type: 'string', enum: Object.keys(fazer.TELAS) } }, rodar: fazer.abrirTela },
+  abrir_empresa: { sobre: 'Abre a ficha de uma empresa na tela, na hora.', campos: { empresa: EMPRESA }, rodar: fazer.abrirEmpresa },
+  preparar_lembrete: { sobre: 'Deixa um lembrete pronto, só para a própria pessoa.', campos: { titulo: T, quando: MOMENTO }, rodar: fazer.lembrete },
+  preparar_reuniao: { sobre: 'Deixa pronta uma reunião com uma empresa, na agenda do responsável por ela.', campos: { empresa: EMPRESA, quando: MOMENTO, assunto: T }, rodar: fazer.reuniao },
+  preparar_anotacao: { sobre: 'Deixa uma anotação pronta para guardar em uma empresa.', campos: { empresa: EMPRESA, texto: T }, rodar: fazer.anotar },
+  preparar_mudanca_de_etapa: { sobre: 'Deixa pronta a mudança de etapa de um negócio aberto. Não serve para vender nem perder.', campos: { empresa: EMPRESA, etapa: { type: 'string', enum: ETAPAS_NEGOCIO.map((e) => e.id) } }, rodar: fazer.mover },
+  preparar_lead: { sobre: 'Deixa pronto o cadastro de uma empresa nova.', campos: { empresa: T }, livres: CADASTRO, rodar: fazer.criarLead },
+  preparar_mudanca_no_lead: { sobre: 'Muda o cadastro de uma empresa: contato, telefone, e-mail, cidade, ramo ou site.', campos: { empresa: EMPRESA }, livres: CADASTRO, rodar: fazer.editarLead },
+  preparar_contato: { sobre: 'Registra uma ligação, WhatsApp ou e-mail que já aconteceu e o resultado.', campos: { empresa: EMPRESA, canal: { type: 'string', enum: ['ligacao', 'whatsapp', 'email'] }, resultado: { type: 'string', enum: RESULTADOS.map((r) => r.id) } }, livres: { texto: T, voltar_em: DIA }, rodar: fazer.contato },
+  preparar_negocio: { sobre: 'Abre um negócio com uma empresa. Pergunte o valor se a pessoa não disse.', campos: { empresa: EMPRESA, valor: REAIS }, livres: { previsao: DIA }, rodar: fazer.criarNegocio },
+  preparar_mudanca_no_negocio: { sobre: 'Muda valor, previsão ou próximo passo de um negócio aberto.', campos: { empresa: EMPRESA }, livres: { valor: REAIS, previsao: DIA, proximo: T }, rodar: fazer.editarNegocio },
+  preparar_venda: { sobre: 'Marca o negócio aberto como vendido. Só quando a pessoa disser que fechou.', campos: { empresa: EMPRESA }, livres: { valor: REAIS }, rodar: fazer.ganhar },
+  preparar_perda: { sobre: 'Marca o negócio aberto como perdido, com o motivo.', campos: { empresa: EMPRESA, motivo: T }, rodar: fazer.perder },
+  preparar_volta_no_cliente: { sobre: 'Marca o dia de procurar de novo quem já comprou.', campos: { empresa: EMPRESA, motivo: { type: 'string', enum: MOTIVOS_VOLTA.map((m) => m.id) }, quando: DIA }, livres: { nota: T }, rodar: fazer.voltarNoCliente },
+  preparar_aviso_para_todos: { sobre: 'Um aviso que chega para a empresa inteira. Sem horário, sai na hora.', campos: { titulo: T }, livres: { texto: T, quando: MOMENTO }, rodar: fazer.avisoGeral },
+  preparar_distribuicao: { sobre: 'Reparte os leads sem dono entre a equipe.', rodar: fazer.distribuir },
+  preparar_formulario: { sobre: 'Cria um formulário público de contato a partir de um modelo. Nasce fechado.', campos: { modelo: { type: 'string', enum: MODELOS.map((m) => m.id) } }, livres: { titulo: T }, rodar: fazer.criarFormulario },
+  preparar_mudanca_no_formulario: { sobre: 'Muda um formulário: textos, cores, tema, desenho, ritmo, uma pergunta nova, ou abre e fecha para o público.', campos: { formulario: { type: 'string', description: 'O nome dele' } }, livres: { titulo: T, texto: T, botao: T, cor: COR, fundo: COR, tema: { type: 'string', enum: TEMAS.map((t) => t.nome) }, desenho: { type: 'string', enum: DESENHOS.map((t) => t.id) }, ritmo: { type: 'string', enum: RITMOS.map((t) => t.id) }, arranjo: { type: 'string', enum: ARRANJOS.map((t) => t.id) }, nova_pergunta: T, aberto: { type: 'boolean' } }, rodar: fazer.mudarFormulario },
 }
-const LISTA = Object.entries(FERRAMENTAS).map(([name, f]) => ({ type: 'function', function: { name, description: f.sobre, parameters: { type: 'object', properties: f.campos ?? {}, required: Object.keys(f.campos ?? {}) } } }))
-const instrucoes = (ctx: Ctx) => `Você é a Peg, assistente do Pegasus B2B, um sistema comercial. Fale português do Brasil, de forma direta e curta, sem elogios vazios e sem markdown.
+const LISTA = Object.entries(FERRAMENTAS).map(([name, f]) => ({ type: 'function', function: { name, description: f.sobre, parameters: { type: 'object', properties: { ...f.campos, ...f.livres }, required: Object.keys(f.campos ?? {}) } } }))
+const instrucoes = (ctx: Ctx) => `Você é o Pégaso, assistente do Pegasus B2B, um sistema comercial. Fale português do Brasil, de forma direta e curta, sem elogios vazios. Quebre em parágrafos curtos. Para listas, comece a linha com "- " ou "1. "; use **negrito** só no que importa. Não use títulos, tabelas nem código.
 Agora é ${SEMANA[diaDaSemana(hoje())]}, ${agora().slice(0, 16)}. Quem fala com você tem o cargo ${ctx.eu.cargo}.
-Use as ferramentas para responder sobre os dados. Não invente números, clientes, preços nem descontos.
-Empresas, contatos, colegas e anotações chegam como códigos: [empresa 12], [contato 12], [pessoa 3], [nota 40]. Repita o código exatamente como veio; a tela troca pelo texto. Escreva só o código, sem repetir ao lado o nome que a pessoa digitou. Para mostrar uma anotação, cite o código dela; não comente que você não a lê.
+Use as ferramentas para responder sobre os dados. Não invente números, clientes, preços nem descontos. Diga de quem é cada número: total da equipe nunca explica o resultado de uma pessoa. Se os dados não mostram o motivo, diga que não dá para saber.
+Empresas, contatos, colegas e anotações chegam como códigos: [empresa 12], [contato 12], [pessoa 3], [nota 40]. Repita o código exatamente como veio; a tela troca pelo texto. Escreva só o código, sem repetir ao lado o nome que a pessoa digitou. Você não sabe se é homem ou mulher: não ponha artigo antes do código nem use ele, ela, dele ou dela. Para mostrar uma anotação, cite o código dela; não comente que você não a lê.
 Você também escreve mensagens de WhatsApp, e-mails e roteiros de ligação quando pedirem. Chame o contato pelo primeiro nome com [nome N], onde N é o número do contato, e assine com [meu nome] e [nossa empresa]. Quem envia é a pessoa.
-Para lembrete, reunião, anotação ou mudança de etapa, use as ferramentas preparar_*. Elas só deixam pronto: diga para conferir e apertar Confirmar, e nunca diga que já foi feito.
-Vender, perder, apagar, mexer em pessoas, senhas e cargos: diga que isso se faz na tela.`
+Você age no sistema. Quando pedirem para abrir algo, use abrir_tela ou abrir_empresa. Quando pedirem para mudar, criar ou registrar algo, use as ferramentas preparar_*, uma por ação, sem pedir licença antes. Elas só deixam pronto, e a tela mostra um cartão com o botão: diga em uma frase o que preparou, e nunca diga que já foi feito. Se faltar um dado necessário, pergunte só ele.
+Apagar coisas, mexer em pessoas, senhas, cargos e plano: diga que isso se faz na tela, e abra a tela certa com abrir_tela. Só escreva que abriu uma tela se usou abrir_tela ou abrir_empresa nesta resposta.`
 
 async function perguntarIA(ctx: Ctx, chave: string, conversa: Fala[]) {
-  const s: Sala = { nomes: new Map(), propostas: [] }
+  const s = novaSala()
   const msgs: Record<string, unknown>[] = [{ role: 'system', content: instrucoes(ctx) }, ...conversa.map((f) => (f.de === 'eu' ? { role: 'user', content: f.texto } : { role: 'assistant', content: f.cru || '(resposta anterior)' }))]
   let tokens = 0
+  let avisado = false
   for (let volta = 0; volta < 6; volta++) {
     let r: Response
     try {
@@ -248,7 +189,7 @@ async function perguntarIA(ctx: Ctx, chave: string, conversa: Fala[]) {
       throw new Falha('A IA não respondeu. Confira a internet e tente de novo', 502)
     }
     if (!r.ok) {
-      console.error('Peg:', r.status, await r.text().catch(() => ''))
+      console.error('Pégaso:', r.status, await r.text().catch(() => ''))
       throw new Falha(r.status === 401 ? 'A chave da IA não foi aceita' : r.status === 402 ? 'O saldo do DeepSeek acabou' : 'A IA não conseguiu responder agora', 502)
     }
     const d = (await r.json()) as any
@@ -256,8 +197,14 @@ async function perguntarIA(ctx: Ctx, chave: string, conversa: Fala[]) {
     const m = d.choices?.[0]?.message
     if (!m) throw new Falha('A IA não conseguiu responder agora', 502)
     if (!m.tool_calls?.length) {
-      const cru = String(m.content ?? '').replace(/\*\*/g, '').trim() || 'Não consegui montar uma resposta.'
-      return { texto: revelar(ctx, cru, s), cru, propostas: s.propostas, custo: emCreditos(tokens) }
+      const cru = String(m.content ?? '').trim() || 'Não consegui montar uma resposta.'
+      // disse que abriu uma tela e não abriu: volta uma vez para abrir de verdade ou corrigir o texto
+      if (!s.ir && !avisado && volta < 5 && /\babri\b/i.test(cru)) {
+        avisado = true
+        msgs.push({ role: 'assistant', content: cru }, { role: 'user', content: '(Aviso do sistema: nenhuma tela foi aberta. Use abrir_tela agora e repita a resposta, ou responda sem dizer que abriu.)' })
+        continue
+      }
+      return { texto: revelar(ctx, cru, s), cru, propostas: s.propostas, ir: s.ir, custo: emCreditos(tokens) }
     }
     msgs.push(m)
     for (const t of m.tool_calls) {
@@ -311,12 +258,13 @@ export const fora = {
     const l = (vezes.get(`${banco().nome}:${ctx.eu.id}`) ?? []).filter((x) => x > t - 60_000)
     if (l.length >= 20) throw new Falha('Muitos pedidos seguidos. Espere um minuto', 409)
     vezes.set(`${banco().nome}:${ctx.eu.id}`, [...l, t])
-    const texto = v.texto(a.texto, 'a mensagem', 1000)
+    const texto = v.texto(a.texto, 'a mensagem', 2000)
     const ja = a.conversa ? minha(ctx, a.conversa).id : null
     const chave = process.env.DEEPSEEK_API_KEY
     // confere o saldo antes, cobra só depois de responder: tarefa que falhou não gasta
     const conta = chave ? creditos() : null
-    const r = chave ? await perguntarIA(ctx, chave, [...(ja ? falasDe(ja).slice(-12) : []), { de: 'eu', texto, cru: '' }]) : { texto: pronta(ctx, texto), cru: '', propostas: [] as Proposta[], custo: 0 }
+    const s = novaSala()
+    const r = chave ? await perguntarIA(ctx, chave, [...(ja ? falasDe(ja).slice(-12) : []), { de: 'eu', texto, cru: '' }]) : { texto: pronta(ctx, texto, s), cru: '', propostas: s.propostas as Proposta[], ir: s.ir, custo: 0 }
     // só guarda depois que a resposta chegou, para a conversa nunca ficar pela metade
     const { conversa, gasto } = transacao(() => {
       const em = agora()
@@ -329,6 +277,6 @@ export const fora = {
       if (gasto?.n) inserir('peg_gastos', { pessoa_id: ctx.eu.id, conversa_id: id, n: gasto.n, em })
       return { conversa: id, gasto }
     })
-    return { conversa, creditos: gasto?.n ?? 0, resta: gasto?.resta ?? null, texto: r.texto, propostas: r.propostas, ia: !!chave }
+    return { conversa, creditos: gasto?.n ?? 0, resta: gasto?.resta ?? null, texto: r.texto, propostas: r.propostas, ir: r.ir, ia: !!chave }
   },
 }

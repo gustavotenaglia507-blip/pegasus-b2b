@@ -2,7 +2,7 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import type { Lead } from '../../server/leads.ts'
 import { type Canal, type EtapaLead, UFS, nomeEtapaLead } from '../../shared/comercial.ts'
-import { diaFalado, hoje, proximoUtil, somar } from '../../shared/datas.ts'
+import { diaFalado, hoje, proximoUtil, quando, somar } from '../../shared/datas.ts'
 import { cnpjBonito, ehCelular, inteiro, lerFone, nomeCurto, plural, reaisCurto } from '../../shared/numeros.ts'
 import { type Resposta, buscarFora, pedir, useFazer, useVer } from '../kit/api.ts'
 import { dizer } from '../kit/ditos.tsx'
@@ -320,6 +320,12 @@ export function LeadAberto({ id, aoFechar }: { id: number | null; aoFechar: () =
               <Campo nome="Passar para outra pessoa">
                 <SelecaoPessoa valor={String(l.dono_id ?? '')} vazio="Sem dono" soPonta aoMudar={(v) => passar.rodar({ ids: [l.id], para: v || 'sem' })} />
               </Campo>
+            </section>
+          )}
+          {l.chegadas.length > 0 && (
+            <section>
+              <h3>Pedidos de contato</h3>
+              <ul className="linhas">{l.chegadas.map((c) => <li key={c.id}><div><strong>{c.canal}, {quando(c.em)}</strong><p className="q">{[c.nome, c.telefone, c.email].filter(Boolean).join(', ')}</p>{c.respostas.map((r, i) => <p key={i}><b>{r.p}</b> {r.r}</p>)}{c.mensagem && <p style={{ whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{c.mensagem}</p>}</div></li>)}</ul>
             </section>
           )}
           {l.negocios.length > 0 && (

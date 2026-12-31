@@ -6,6 +6,8 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { UFS } from '../shared/comercial.ts'
+import { hoje, somar } from '../shared/datas.ts'
+import { CAPITAIS, type Filtros, IDADES, PORTES_BUSCA, SEM_FILTRO } from '../shared/filtros.ts'
 import { semAcento } from '../shared/numeros.ts'
 import { RAIZ, WEB, todos } from './bd.ts'
 import { type Bruta, arrumar, exigirVez, lembrar, lembrarFicha } from './fora.ts'
@@ -38,19 +40,37 @@ export function traduzir(c: Bruta): Bruta {
   }
 }
 
-type Filtro = { ramos?: number[]; uf?: string; cidade?: number | null; comEmail?: boolean; celular?: boolean; semMei?: boolean; semContador?: boolean; novas?: boolean }
+type Filtro = { ramos?: number[]; uf?: string; cidades?: number[]; filtros?: Partial<Filtros> }
+const CODIGO = { micro: '01', pequena: '03', grande: '05' } as const
 function filtros(a: Filtro) {
   const uf = v.opcao(a.uf, UFS, 'o estado')
-  const c = a.cidade ? cidade(v.id(a.cidade)) : null
-  if (a.cidade && c?.[1] !== uf) throw new Falha('Essa cidade não é desse estado')
+  const cs = a.cidades?.length ? v.ids(a.cidades, 'a cidade', 10).map(cidade) : []
+  if (cs.some((c) => c?.[1] !== uf)) throw new Falha('Essa cidade não é desse estado')
+  const f = { ...SEM_FILTRO, ...a.filtros }
+  const portes = Array.isArray(f.portes) ? PORTES_BUSCA.filter((p) => f.portes.includes(p.id)).map((p) => p.id) : []
+  const codigos = portes.filter((p) => p !== 'mei').map((p) => CODIGO[p as 'micro'])
+  const idade = IDADES.find((i) => i.id === f.idade)
+  const capital = CAPITAIS.find((c) => c.id === f.capital)
+  const ha = (anos: number) => somar(hoje(), -Math.round(anos * 365.25))
+  const nome = v.livre(f.nome, 80)
+  const bairro = v.livre(f.bairro, 80)
+  const ddd = /^[1-9]\d$/.test(String(f.ddd)) ? String(f.ddd) : ''
   return {
     codigo_atividade_principal: v.ids(a.ramos, 'pelo menos um ramo', 20).map((r) => String(r).padStart(7, '0')),
     situacao_cadastral: ['ATIVA'],
     uf: [uf.toLowerCase()],
-    ...(c && { municipio: [semAcento(c[0])] }),
-    ...(a.semMei && { mei: { excluir_optante: true } }),
-    ...(a.novas && { data_abertura: { ultimos_dias: 90 } }),
-    mais_filtros: { com_telefone: true, com_email: !!a.comEmail, somente_celular: !!a.celular, excluir_email_contab: !!a.semContador },
+    ...(cs.length && { municipio: cs.map((c) => semAcento(c![0])) }),
+    ...(f.secundaria && { incluir_atividade_secundaria: true }),
+    ...(nome && { busca_textual: [{ texto: [semAcento(nome)], tipo_busca: 'radical', razao_social: true, nome_fantasia: true }] }),
+    ...(bairro && { bairro: [semAcento(bairro)] }),
+    ...(ddd && { ddd: [ddd] }),
+    // na Receita, MEI é microempresa: só ele, só os outros ou os dois juntos
+    ...(portes.length && (portes.length === 1 && portes[0] === 'mei' ? { mei: { optante: true } } : { porte_empresa: { codigos: [...new Set(portes.includes('mei') ? ['01', ...codigos] : codigos)] }, ...(!portes.includes('mei') && { mei: { excluir_optante: true } }) })),
+    ...(idade && { data_abertura: { ...(idade.de && { fim: ha(idade.de) }), ...(idade.ate !== Infinity && { inicio: ha(idade.ate) }) } }),
+    ...(capital && { capital_social: { ...(capital.de && { minimo: capital.de }), ...(capital.ate !== Infinity && { maximo: capital.ate - 1 }) } }),
+    ...(f.unidade && { matriz_filial: f.unidade === 'filial' ? 'FILIAL' : 'MATRIZ' }),
+    ...(f.imposto && { simples: f.imposto === 'simples' ? { optante: true } : { excluir_optante: true } }),
+    mais_filtros: { com_telefone: true, com_email: !!f.comEmail, somente_celular: f.fone === 'celular', somente_fixo: f.fone === 'fixo', excluir_email_contab: !!f.semContador },
   }
 }
 /** Uma busca em andamento: "buscar mais" repete o filtro e pula quem já apareceu. */

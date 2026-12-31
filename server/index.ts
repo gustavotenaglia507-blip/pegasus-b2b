@@ -5,13 +5,15 @@ import { join } from 'node:path'
 import { getRequestListener } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
 import { compress } from 'hono/compress'
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie'
 import { streamSSE } from 'hono/streaming'
 import { agora } from '../shared/datas.ts'
 import { chegaram, soltarAvisos, ultimaEntrega } from './avisos.ts'
 import { RAIZ, WEB, copiar, noBanco, numero, temEsquema, todos, transacao, um } from './bd.ts'
-import { abrirTodas, criar, emCada, entrarWeb, lerCracha } from './empresas.ts'
+import { abrirTodas, criar, emCada, entrarWeb, lerCracha, procurar } from './empresas.ts'
+import { abertoCom, publico, receber } from './formulario.ts'
 import { completarCelulares } from './leads.ts'
 import { acoes, consultas, fora } from './registro.ts'
 import { comecar, semear } from './semente.ts'
@@ -64,8 +66,10 @@ app.use('*', async (c, next) => {
   await next()
   c.header('X-Content-Type-Options', 'nosniff')
   c.header('Referrer-Policy', 'same-origin')
-  c.header('X-Frame-Options', 'DENY')
-  if (!DEV) c.header('Content-Security-Policy', "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'")
+  // só o formulário público pode aparecer dentro de outro site
+  const solto = c.req.path.startsWith('/f/')
+  if (!solto) c.header('X-Frame-Options', 'DENY')
+  if (!DEV) c.header('Content-Security-Policy', `default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors ${solto ? '*' : "'none'"}; form-action 'self'`)
 })
 app.use('/api/*', async (c, next) => {
   // toda escrita precisa vir da própria página
@@ -132,6 +136,28 @@ app.post('/api/sair', (c) => {
   if (x) noBanco(x.banco, () => sair(x.token))
   else if (t && !WEB) sair(t)
   deleteCookie(c, COOKIE, { path: '/' })
+  return c.json({ ok: true })
+})
+
+// ---------- formulário público ----------
+const noFormulario = <T>(codigo: string, f: () => T): T => {
+  const b = WEB ? procurar(() => abertoCom(codigo)) : null
+  if (WEB ? !b : !abertoCom(codigo)) throw new Falha('Este formulário não está mais aberto', 404)
+  return b ? noBanco(b, f) : f()
+}
+app.get('/api/formulario/:codigo', (c) => c.json(noFormulario(c.req.param('codigo'), () => publico(c.req.param('codigo')))))
+app.post('/api/formulario/:codigo', bodyLimit({ maxSize: 16_384, onError: () => { throw new Falha('Texto longo demais') } }), async (c) => {
+  const codigo = c.req.param('codigo')
+  frear(`formulario:${ip(c)}`, 10)
+  const a = await corpo(c)
+  // campo que só robô preenche: finge que deu certo
+  if (a.site) return c.json({ ok: true })
+  noFormulario(codigo, () => {
+    frear(`formulario-dia:${codigo}`, 300, 86_400_000)
+    transacao(() => receber(codigo, a))
+    soltarAvisos()
+    contar({ tipo: 'mudou' })
+  })
   return c.json({ ok: true })
 })
 
@@ -214,6 +240,8 @@ if (DEV) {
   }
   app.use('/assets/*', async (c, next) => {
     await next()
+    // arquivo de uma versão antiga: diz que não existe, em vez de devolver a página no lugar dele
+    if (c.res.headers.get('content-type')?.startsWith('text/html')) c.res = c.text('Esse arquivo é de uma versão antiga', 404, { 'Cache-Control': 'no-store' })
     if (c.res.ok) c.header('Cache-Control', 'public, max-age=31536000, immutable')
   })
   // na web, quem ainda não entrou conhece a marca primeiro
@@ -221,6 +249,19 @@ if (DEV) {
     if (!WEB || new URL(c.req.url).search || lerCracha(getCookie(c, COOKIE))) return next()
     c.header('Cache-Control', 'no-store')
     return c.html(readFileSync(join(dist, 'site', 'index.html'), 'utf8'))
+  })
+  // o link do formulário, colado em uma conversa, mostra o nome da empresa e não o do sistema
+  app.get('/f/:codigo', (c) => {
+    const limpo = (t: string) => t.replace(/[&<>"]/g, (x) => `&#${x.charCodeAt(0)};`)
+    const html = readFileSync(join(dist, 'index.html'), 'utf8')
+    c.header('Cache-Control', 'no-store')
+    try {
+      const p = noFormulario(c.req.param('codigo'), () => publico(c.req.param('codigo')))
+      return c.html(html.replace(/<title>.*?<\/title>/, () => `<title>${limpo(`${p.titulo}, ${p.empresa}`)}</title>`).replace(/(<meta name="description" content=")[^"]*/, (_, x) => x + limpo(p.texto)))
+    } catch (e) {
+      if (!(e instanceof Falha)) throw e
+      return c.html(html, 404)
+    }
   })
   app.use('*', serveStatic({ root: dist }))
   app.get('*', (c) => c.html(readFileSync(join(dist, 'index.html'), 'utf8')))

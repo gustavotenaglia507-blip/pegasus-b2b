@@ -8,7 +8,7 @@ import { naoLidos } from './avisos.ts'
 import { pontosDe, porDia } from './jogo.ts'
 import { temMarca } from './planos.ts'
 import { paraVoltar } from './clientes.ts'
-import { reunioesDeHoje } from './reunioes.ts'
+import { semResposta } from './formulario.ts'
 import { cadencia, visiveis } from './leads.ts'
 import { type Ctx, confere, guardarSenha } from './sessao.ts'
 import * as v from './validar.ts'
@@ -27,7 +27,7 @@ export const consultas = {
       equipe: emArvore(gente).map((p) => ({ id: p.id, nome: p.nome, cargo: p.cargo, prof: p.nivel, ponta: p.alcance === 'proprio' })),
       avisos: naoLidos(eu.id),
       fila: numero("select count(*) from leads where dono_id = ? and etapa in ('novo','contato','qualificado') and proximo_em <= ?", eu.id, hoje()),
-      reunioes: reunioesDeHoje(ctx, eu.id).length,
+      pedidos: semResposta(eu.id),
       voltar: paraVoltar(ctx, eu.id),
       jogo: { ...nivelDe(pontos), pontos, sequencia: sequencia(pd, eu.meta_dia, hoje()).atual, hoje: pd.get(hoje()) ?? 0 },
     }

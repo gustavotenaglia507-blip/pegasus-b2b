@@ -1,14 +1,17 @@
 /**
- * O vídeo de apresentação, desenhado quadro a quadro em um canvas de 1920 x 1080.
- * Cada capítulo abre com a cor e o ícone, e depois mostra a tela de verdade.
- * `npm run video` captura as telas, desenha tudo e grava src/video/apresentacao.mp4.
+ * O vídeo de apresentação, montado quadro a quadro em um canvas de 1920 x 1080.
+ * Cada capítulo abre com a cor e o título enorme, e depois mostra o sistema sendo usado (filme/cenas.mjs).
+ * `npm run video` grava as cenas, monta tudo e salva src/video/apresentacao.mp4.
  */
 import '@fontsource-variable/anek-latin/wdth.css'
 import { ASA } from '../src/marca/geometria.ts'
 import { D, type NomeIcone } from '../src/marca/icone.tsx'
 import { ENTERPRISES, PEGASUS } from '../src/marca/nome.ts'
-import { ABRE, CAP, DURA, CAPITULOS as ROTEIRO } from '../src/video/roteiro.ts'
+import { PEGASO } from '../src/marca/peg.tsx'
+import { CAPITULOS, DURA, FIM_CAPITULOS, INICIOS, capituloEm, fimDe } from '../src/video/roteiro.ts'
 import { mp4 } from './mp4.ts'
+import { ENTRA, MONTAGEM, PALCO, tempos } from './montagem.mjs'
+import { type Marca, comprimir, medirAtraso, retrato, trilha, wav } from './som.ts'
 
 const L = 1920
 const A = 1080
@@ -43,17 +46,24 @@ function escrever(t: string, x: number, y: number, o: Texto) {
   c.fillText(t, x, y)
   return c.measureText(t).width
 }
-/** Letra por letra, subindo com mola. */
-function subir(t: string, x: number, y: number, o: Texto, k: number) {
+/** Letra por letra, com mola: 0 sobe, 1 cai de cima, 2 vem enorme e carimba, 3 desliza de lado. */
+function subir(t: string, x: number, y: number, o: Texto, k: number, jeito = 0) {
   let i = 0
   for (const l of t) {
     const p = parte(k, i * 0.028, 0.42)
     const antes = medir(t.slice(0, i), o)
     if (p > 0) {
+      const q = 1 - mola(p)
       c.save()
       c.globalAlpha *= Math.min(1, p * 3)
-      c.translate(x + antes, y + (1 - mola(p)) * o.tam * 0.6)
-      c.rotate((1 - mola(p)) * 0.16)
+      c.translate(x + antes + (jeito === 3 ? q * o.tam * 2.4 : 0), y + (jeito === 0 ? q * o.tam * 0.6 : jeito === 1 ? -q * o.tam * 1.3 : 0))
+      c.rotate(q * [0.16, -0.3, 0, 0.12][jeito])
+      if (jeito === 2) {
+        const m = medir(l, o) / 2
+        c.translate(m, -o.tam * 0.35)
+        c.scale(1 + q * 1.7, 1 + q * 1.7)
+        c.translate(-m, o.tam * 0.35)
+      }
       escrever(l, 0, 0, o)
       c.restore()
     }
@@ -65,22 +75,6 @@ const medir = (t: string, o: Texto) => {
   c.fontStretch = (o.largo ?? 'expanded') as CanvasFontStretch
   c.letterSpacing = `${(o.aperto ?? -0.045) * o.tam}px`
   return c.measureText(t).width
-}
-const linhas = (t: string, max: number, o: Texto) => {
-  const l = ['']
-  for (const p of t.split(' ')) {
-    const x = `${l.at(-1)} ${p}`.trim()
-    if (medir(x, o) > max && l.at(-1)) l.push(p)
-    else l[l.length - 1] = x
-  }
-  return l
-}
-/** Quebra em linhas de tamanho parecido, sem deixar palavra sozinha embaixo. */
-const equilibrar = (t: string, max: number, o: Texto) => {
-  const n = linhas(t, max, o).length
-  let w = max
-  while (n > 1 && w > 300 && linhas(t, w - 20, o).length === n) w -= 20
-  return linhas(t, w, o)
 }
 function icone(nome: NomeIcone, x: number, y: number, t: number, cor: string, k = 9) {
   c.fillStyle = cor
@@ -97,184 +91,269 @@ function icone(nome: NomeIcone, x: number, y: number, t: number, cor: string, k 
     c.restore()
   })
 }
-/** Cinco penas cobrem o quadro com a cor do capítulo. */
-function cobrir(cor: string, k: number) {
-  const h = A / 5
+/** Cinco penas cobrem o quadro com a cor do capítulo. Cada capítulo vem de um lado: esquerda, cima, direita, baixo. */
+function cobrir(cor: string, k: number, de = 0) {
+  c.save()
+  c.translate(L / 2, A / 2)
+  c.rotate((de * Math.PI) / 2)
+  // de pé, o quadro é visto deitado: as faixas ficam mais largas e correm menos
+  const [w, h] = de % 2 ? [A, L / 5] : [L, A / 5]
+  c.translate(-w / 2, (-h * 5) / 2)
   c.fillStyle = cor
   for (let i = 0; i < 5; i++) {
-    const p = vai(parte(k, i * 0.055, 0.5))
-    if (p > 0) pena(-10, i * h - 1, p * (L + h * 1.6), h + 2), c.fill()
+    const p = vai(parte(k, i * 0.045, 0.42))
+    if (p > 0) pena(-10, i * h - 1, p * (w + h * 1.6), h + 2), c.fill()
   }
+  c.restore()
 }
 
-/* ---------- telas ---------- */
-type Olhar = [x: number, y: number, w: number]
-type Plano = { img: string; de: Olhar; ate: Olhar; em: number; clique?: { x: number; y: number; em: number } }
-type Capitulo = { titulo: string; frase: string; cor: string; icone: NomeIcone; planos: Plano[] }
-const JANELA = { x: 110, y: 372, w: 1830, h: 720 }
-const imagens = new Map<string, ImageBitmap>()
-function mostrar(p: Plano, t: number, fim: number) {
-  const k = vai(parte(t, p.em, fim - p.em))
-  const o = p.de.map((v, i) => entre(v, p.ate[i], k)) as Olhar
-  const img = imagens.get(p.img)!
-  const f = img.width / 1440
-  const alt = (o[2] * JANELA.h) / JANELA.w
-  c.drawImage(img, o[0] * f, o[1] * f, o[2] * f, alt * f, JANELA.x, JANELA.y, JANELA.w, JANELA.h)
-  if (!p.clique) return
-  const e = JANELA.w / o[2]
-  const [cx, cy] = [JANELA.x + (p.clique.x - o[0]) * e, JANELA.y + (p.clique.y - o[1]) * e]
-  const q = t - p.clique.em
-  if (q > 0 && q < 0.5) {
+/* ---------- cenas gravadas ---------- */
+type Cena = { qps: number; /** largura da janela em que foi gravada */ larg: number; marcas: [quadro: number, nome: string][]; quadros: [x: number, y: number, aperta: number, cx: number, cy: number, cw: number][] }
+const cenas = new Map<string, Cena>()
+/** Quanto cada cena acelera para o capítulo durar segundos inteiros. */
+const ritmo = new Map<string, number>()
+const fotos = new Map<string, ImageBitmap>()
+type Vista = { nome: string; i: number }
+const vista = (nome: string, t: number): Vista => {
+  const c = cenas.get(nome)!
+  return { nome, i: Math.max(0, Math.min(c.quadros.length - 1, Math.floor(t * c.qps * ritmo.get(nome)!))) }
+}
+const duraCena = (nome: string) => cenas.get(nome)!.quadros.length / cenas.get(nome)!.qps / ritmo.get(nome)!
+async function carregar(l: Vista[]) {
+  const quer = new Set(l.map((v) => `${v.nome}/${v.i}`))
+  for (const [k, img] of fotos) if (!quer.has(k)) img.close(), fotos.delete(k)
+  await Promise.all([...quer].filter((k) => !fotos.has(k)).map(async (k) => fotos.set(k, await createImageBitmap(await (await fetch(`/filme/telas/${k}.jpg`)).blob()))))
+}
+const foto = (v: Vista) => fotos.get(`${v.nome}/${v.i}`)!
+function mostrar(v: Vista) {
+  const { quadros, qps, larg } = cenas.get(v.nome)!
+  const [mx, my, , cx, cy, cw] = quadros[v.i]
+  const img = foto(v)
+  const f = img.width / larg
+  c.drawImage(img, cx * f, cy * f, cw * f, ((cw * PALCO) / L) * f, 0, 0, L, PALCO)
+  const e = L / cw
+  const [x, y] = [(mx - cx) * e, (my - cy) * e]
+  // a onda do clique começa quando o botão desce
+  for (let k = 0; k < 14; k++) {
+    const j = v.i - k
+    if (j < 1 || !quadros[j][2] || quadros[j - 1][2]) continue
+    const p = k / qps / 0.46
     c.strokeStyle = C.prata
-    c.lineWidth = 10 * (1 - q * 2)
+    c.globalAlpha = 1 - p
+    c.lineWidth = 12 * (1 - p)
     c.beginPath()
-    c.arc(cx, cy, 20 + 150 * sai(q * 2), 0, 7)
+    c.arc((quadros[j][0] - cx) * e, (quadros[j][1] - cy) * e, 16 + 120 * sai(p), 0, 7)
     c.stroke()
+    c.globalAlpha = 1
   }
-  const chega = vai(parte(t, p.clique.em - 0.85, 0.75))
-  if (chega <= 0) return
   c.save()
-  c.translate(entre(cx + 520, cx, chega), entre(cy + 420, cy, chega))
-  const s = 3.1 * (q > -0.08 && q < 0.12 ? 0.8 : 1)
+  c.translate(x, y)
+  const s = 2.7 * (quadros[v.i][2] ? 0.84 : 1)
   c.scale(s, s)
   c.beginPath()
-  for (const [i, [x, y]] of [[0, 0], [0, 21], [5.4, 16.2], [9, 24], [12.6, 22.4], [9.2, 14.8], [16, 14.8]].entries()) i ? c.lineTo(x, y) : c.moveTo(x, y)
+  for (const [i, [px, py]] of [[0, 0], [0, 21], [5.4, 16.2], [9, 24], [12.6, 22.4], [9.2, 14.8], [16, 14.8]].entries()) i ? c.lineTo(px, py) : c.moveTo(px, py)
   c.closePath()
   c.lineJoin = 'round'
   c.strokeStyle = C.n0
-  c.lineWidth = 3.4
+  c.lineWidth = 3.6
   c.stroke()
   c.fillStyle = C.prata
   c.fill()
   c.restore()
 }
 
-/* ---------- roteiro ---------- */
-const CENAS: { cor: string; planos: Plano[] }[] = [
-  { cor: C.aco, planos: [
-    { img: 'ramos', de: [150, 250, 1240], ate: [290, 300, 1000], em: 1.3, clique: { x: 745, y: 420, em: 2.75 } },
-    { img: 'ramos2', de: [290, 300, 1000], ate: [290, 300, 980], em: 2.75 },
-    { img: 'leads', de: [270, 150, 1150], ate: [276, 260, 1110], em: 3.9 } ] },
-  { cor: C.prata, planos: [
-    { img: 'fila', de: [280, 160, 1140], ate: [560, 270, 860], em: 1.3 },
-    { img: 'fila2', de: [560, 250, 860], ate: [560, 262, 860], em: 3.0, clique: { x: 900, y: 448, em: 4.0 } },
-    { img: 'fila3', de: [560, 262, 860], ate: [560, 285, 840], em: 4.0 } ] },
-  { cor: C.aco, planos: [
-    { img: 'vendas', de: [270, 160, 1160], ate: [280, 300, 1140], em: 1.3 },
-    { img: 'arrasta', de: [280, 400, 1140], ate: [280, 440, 1120], em: 3.1 } ] },
-  { cor: C.cobre, planos: [
-    { img: 'ranking', de: [270, 40, 1160], ate: [290, 190, 1000], em: 1.3 },
-    { img: 'nivel', de: [276, 20, 1150], ate: [276, 215, 1149], em: 3.5 } ] },
-  { cor: C.prata, planos: [
-    { img: 'agenda', de: [270, 60, 1160], ate: [276, 215, 1140], em: 1.3 },
-    { img: 'chegou', de: [276, 0, 1150], ate: [276, 0, 1100], em: 3.2 } ] },
-  { cor: C.cobre, planos: [
-    { img: 'arvore', de: [270, 200, 1160], ate: [300, 330, 1080], em: 1.3, clique: { x: 688, y: 584, em: 3.3 } },
-    { img: 'equipe', de: [276, 200, 1150], ate: [276, 270, 1150], em: 3.4 } ] },
-  { cor: C.prata, planos: [
-    { img: 'painel', de: [276, 50, 1150], ate: [276, 190, 1150], em: 1.3 },
-    { img: 'painel2', de: [276, 0, 1150], ate: [276, 200, 1150], em: 3.6 } ] },
-]
-const CAPITULOS: Capitulo[] = CENAS.map((x, i) => ({ ...ROTEIRO[i], ...x }))
-
-/* a asa da abertura: pena por pena, cada uma na sua cor */
+/* ---------- marca ---------- */
 const CORES = [C.cobre, C.verdete, C.latao, C.aco, C.prata]
-function asa(x: number, y: number, h: number, k: number, cor: (i: number) => string, fecha = 0) {
-  const e = h / ASA.altura
-  ASA.penas.forEach((d, i) => {
-    const p = sai(parte(k, i * 0.09, 0.7))
+const CAMINHOS = ASA.penas.map((d) => new Path2D(d))
+/** O Pégaso batendo as asas, dentro de um quadrado de lado `t`. */
+const CAVALO = PEGASO.map((d) => new Path2D(d))
+function pegaso(x: number, y: number, t: number, cor: string, k: number) {
+  c.save()
+  c.translate(x, y + Math.sin(k * 3.4) * t * 0.012)
+  c.scale(t / 960, t / 960)
+  c.translate(-156, -145)
+  c.fillStyle = cor
+  CAVALO.forEach((d, i) => {
+    const p = mola(parte(k, i > 2 ? 0 : 0.12 + (2 - i) * 0.09, 0.55))
     if (p <= 0) return
-    const bate = Math.sin((k - 0.9 - i * 0.12) * 5) * Math.exp(-Math.max(0, k - 0.9) * 2.2) * (k > 0.9 + i * 0.12 ? 1.1 : 0)
     c.save()
-    c.translate(x + (p - 1) * 2300 + bate * e * 0.8 + fecha * (1700 + i * 260), y)
-    c.scale(e, e)
-    c.fillStyle = cor(i)
-    c.fill(new Path2D(d))
+    if (i < 3) {
+      // cada pena gira pela raiz, a de cima abre mais
+      c.translate(620, 800)
+      c.rotate((1 - p) * 0.9 + Math.sin(k * 6.8 - (2 - i) * 0.35) * (0.05 + i * 0.045))
+      c.scale(p, p)
+      c.translate(-620, -800)
+    } else c.globalAlpha *= Math.min(1, p)
+    c.fill(d)
     c.restore()
   })
+  c.restore()
 }
+const desenho = (nome: NomeIcone | 'pegaso', x: number, y: number, t: number, cor: string, k: number) => (nome === 'pegaso' ? pegaso(x - t * 0.06, y - t * 0.06, t * 1.12, cor, k) : icone(nome, x, y, t, cor, k))
+
+/* ---------- abertura ---------- */
+/** O que passa dentro de cada pena: cena, segundo em que começa e o pedaço da tela [x, y, largura]. */
+const JANELAS: [nome: string, de: number, x: number, y: number, w: number][] = [
+  ['pontua', 2.8, -112, 24, 770],
+  ['pede', 0.1, -38, 262, 570],
+  ['vende', 5.3, 205, 288, 1040],
+  ['vende', 0.1, 350, 362, 620],
+  ['meta', 0.7, 0, 200, 1240],
+]
+const janela = (i: number, t: number) => vista(JANELAS[i][0], JANELAS[i][1] + t)
 function abertura(t: number) {
   c.fillStyle = C.n0
   c.fillRect(0, 0, L, A)
-  const junta = vai(parte(t, 1.35, 0.7))
-  asa(entre(405, 190, junta), entre(130, 408, junta), entre(820, 264, junta), t - 0.1, (i) => CORES[i])
-  const s = entre(0, 6.05, 1)
-  const k = parte(t, 1.75, 0.6)
-  if (k > 0) {
+  const junta = vai(parte(t, 1.8, 0.7))
+  const [x, y, h] = [entre(270, 190, junta), entre(-14, 388, junta), entre(1108, 264, junta)]
+  const e = h / ASA.altura
+  const cheia = parte(t, 1.45, 0.35)
+  const faixa = ASA.altura / 5
+  CAMINHOS.forEach((d, i) => {
+    const p = sai(parte(t, i * 0.125, 0.7))
+    if (p <= 0) return
+    const bate = Math.sin((t - 2.5 - i * 0.1) * 6) * Math.exp(-Math.max(0, t - 2.5) * 2.6) * (t > 2.5 + i * 0.1 ? 0.9 : 0)
     c.save()
-    c.beginPath()
-    c.rect(530, 300, 1400, 420)
-    c.clip()
-    c.translate(530, 556 + (1 - sai(k)) * 260)
-    c.scale(s, s)
-    c.fillStyle = C.prata
-    c.fill(new Path2D(PEGASUS))
-    c.translate(1.5, 21.5)
-    c.fillStyle = '#c5c8ce'
-    c.fill(new Path2D(ENTERPRISES))
+    c.translate(x + (p - 1) * 2300 + bate * e, y)
+    c.scale(e, e)
+    c.clip(d)
+    if (cheia < 1) {
+      const [, , jx, jy, jw] = JANELAS[i]
+      c.fillStyle = CORES[i]
+      if (jx < 0) c.fillRect(0, i * faixa, ASA.largura, faixa)
+      const img = foto(janela(i, t))
+      const f = img.width / cenas.get(JANELAS[i][0])!.larg
+      const w = ASA.largura
+      c.drawImage(img, jx * f, jy * f, jw * f, ((jw * faixa) / w) * f, 0, i * faixa, w, faixa)
+    }
+    // a cor sobe por dentro da pena
+    c.fillStyle = CORES[i]
+    const s = vai(cheia)
+    if (s > 0) c.fillRect(0, (i + 1 - s) * faixa - 0.1, ASA.largura, faixa * s + 0.2)
     c.restore()
+  })
+  const k = parte(t, 2.28, 0.55)
+  if (k <= 0) return
+  c.save()
+  c.beginPath()
+  c.rect(530, 280, 1400, 400)
+  c.clip()
+  c.translate(530, 536 + (1 - sai(k)) * 260)
+  c.scale(6.05, 6.05)
+  c.fillStyle = C.prata
+  c.fill(new Path2D(PEGASUS))
+  c.translate(1.5, 21.5)
+  c.fillStyle = '#c5c8ce'
+  c.fill(new Path2D(ENTERPRISES))
+  c.restore()
+}
+
+/* ---------- capítulos ---------- */
+const TINTAS = [C.aco, C.cobre, C.latao, C.verdete, C.latao, C.prata, C.aco, C.cobre]
+/** O título ocupa o quadro: o maior tamanho em que as duas linhas cabem. */
+function cartaz(titulo: string) {
+  const corte = titulo.lastIndexOf(' ')
+  const l = [titulo.slice(0, corte), titulo.slice(corte + 1)]
+  const maior = Math.max(...l.map((x) => medir(x, { tam: 100 })))
+  return { l, tam: Math.min(400, (1720 / maior) * 100) }
+}
+function palco(i: number, t: number) {
+  // canto de baixo em forma de pena, com a cor do capítulo aparecendo atrás
+  c.beginPath()
+  c.moveTo(0, 0)
+  c.lineTo(L, 0)
+  c.lineTo(L, PALCO - 96)
+  c.ellipse(L - 130, PALCO - 96, 130, 96, 0, 0, Math.PI / 2)
+  c.lineTo(0, PALCO)
+  c.closePath()
+  c.clip()
+  c.fillStyle = C.n0
+  c.fillRect(0, 0, L, PALCO)
+  let de = 0
+  for (const [k, nome] of MONTAGEM[i].entries()) {
+    const d = duraCena(nome)
+    if (t >= de) {
+      const p = k ? vai(parte(t, de, 0.5)) : 1
+      c.save()
+      if (p < 1) pena(-10, 0, p * (L + 900), PALCO, 900), c.clip()
+      mostrar(vista(nome, t - de))
+      c.restore()
+    }
+    de += d
   }
 }
-function capitulo(p: Capitulo, t: number) {
-  cobrir(p.cor, t)
-  if (t < 0.3) return
+const vistasDo = (i: number, t: number) => {
+  let de = 0
+  return MONTAGEM[i].map((nome) => {
+    const v = vista(nome, t - de)
+    de += duraCena(nome)
+    return v
+  })
+}
+function capitulo(i: number, t: number) {
+  const { titulo, frase, icone: ic } = CAPITULOS[i]
+  const cor = TINTAS[i]
+  const de = i % 4
+  cobrir(cor, t, de)
+  if (t < 0.36) return
+  // o título bate no tempo e o quadro inteiro treme com ele
+  const treme = t > 0.5 ? Math.exp(-(t - 0.5) * 11) : 0
   c.save()
-  c.beginPath()
-  // o texto nasce sobre a cor: some junto com a parte ainda não coberta
-  const encolhe = vai(parte(t, 1.25, 0.6))
-  const o: Texto = { tam: entre(236, 128, encolhe) }
-  const cabe = linhas(p.titulo, 1240, { tam: 236 })
-  const duas = cabe.length > 1
-  if (duas && encolhe < 1) {
-    // duas linhas grandes viram uma só, pequena
-    const x1 = medir(`${cabe[0]} `, o)
-    subir(cabe[0], entre(110, 110, encolhe), entre(520, 214, encolhe), o, t - 0.34)
-    subir(cabe[1], entre(110, 110 + x1, encolhe), entre(738, 214, encolhe), o, t - 0.5)
-  } else subir(p.titulo, 110, entre(600, 214, encolhe), o, t - 0.34)
-  icone(p.icone, entre(1330, 1640, encolhe), entre(300, 78, encolhe), entre(470, 170, encolhe), C.n0, t - 0.42)
-  c.restore()
-  const f = parte(t, 1.75, 0.45)
-  if (f > 0) {
+  c.translate(Math.sin(t * 95) * 16 * treme, Math.cos(t * 83) * 20 * treme)
+  const desce = vai(parte(t, ENTRA - 0.56, 0.42))
+  const entra = vai(parte(t, ENTRA - 0.32, 0.5))
+  // o desenho gigante atrás do título, só um tom abaixo da cor
+  if (desce < 1) {
     c.save()
-    c.globalAlpha = f
-    const of: Texto = { tam: 45, peso: 560, aperto: -0.012, largo: 'semi-expanded' }
-    equilibrar(p.frase, 1420, of).forEach((l, i) => escrever(l, 116, 288 + i * 52 + (1 - sai(f)) * 40, of))
+    c.globalAlpha = 0.16 * (1 - desce)
+    desenho(ic, 1010 + Math.sin(t * 2) * 14, 70, 960, C.n0, t - 0.36)
     c.restore()
   }
-  const s = sai(parte(t, 1.35, 0.75))
-  if (s <= 0) return
-  c.save()
-  c.translate(0, (1 - s) * 760)
-  c.beginPath()
-  c.rect(JANELA.x, JANELA.y, JANELA.w, JANELA.h)
-  c.clip()
-  p.planos.forEach((pl, i) => {
-    if (t < pl.em) return
-    const seg = p.planos[i + 1]
-    if (seg && t > seg.em + 0.6) return
+  if (t > ENTRA - 0.32) {
     c.save()
-    // clique muda o estado no lugar; troca de tela entra como pena
-    const corte = i && !p.planos[i - 1].clique ? vai(parte(t, pl.em, 0.5)) : 1
-    if (corte < 1) pena(JANELA.x, JANELA.y, corte * (JANELA.w + 700), JANELA.h, 700), c.clip()
-    mostrar(pl, t, seg ? seg.em : CAP)
+    c.beginPath()
+    c.rect(-40, -40, L + 80, PALCO + 40)
+    c.clip()
+    const falta = 1 - entra
+    c.translate([0, -L, 0, L][de] * falta, [-PALCO, 0, PALCO, 0][de] * falta)
+    palco(i, t - ENTRA)
     c.restore()
+  }
+  const { l, tam } = cartaz(titulo)
+  const o: Texto = { tam: entre(tam, 68, desce) }
+  const x1 = medir(`${l[0]} `, o) + o.tam * 0.08
+  const alto = 540 - tam * 0.02
+  subir(l[0], entre(90, 178, desce), entre(alto, 1005, desce), o, t - 0.36, i % 4)
+  subir(l[1], entre(90, 178 + x1, desce), entre(alto + tam * 0.86, 1005, desce), o, t - 0.44, i % 4)
+  c.restore()
+  const f = parte(t, ENTRA + 0.42, 0.4)
+  if (f <= 0) return
+  desenho(ic, 58, 961, 90, C.n0, t - ENTRA - 0.42)
+  c.save()
+  c.globalAlpha = f
+  escrever(frase, 181, 1048 + (1 - sai(f)) * 22, { tam: 31, peso: 560, aperto: -0.012, largo: 'semi-expanded' })
+  // em que capítulo está
+  CAPITULOS.forEach((_, k) => {
+    c.globalAlpha = f * (k === i ? 1 : 0.24)
+    pena(1524 + k * 43, 994, 36, 24)
+    c.fillStyle = C.n0
+    c.fill()
   })
   c.restore()
 }
 function fecho(t: number) {
   cobrir(C.n0, t)
   if (t < 0.45) return
-  const faz: [string, NomeIcone, string][] = [['Leads', 'leads', C.cobre], ['Prospecção', 'ligacao', C.verdete], ['Vendas', 'vendas', C.latao], ['Equipe', 'equipe', C.aco], ['Avisos', 'avisos', C.prata]]
+  const faz: [string, NomeIcone | 'pegaso', string][] = [['Leads', 'leads', C.cobre], ['Vendas', 'vendas', C.verdete], ['Pégaso', 'pegaso', C.latao], ['Formulários', 'formulario', C.aco], ['Equipe', 'equipe', C.prata]]
   const e = 172
   faz.forEach(([n, ic, cor], i) => {
-    const p = sai(parte(t, 0.45 + i * 0.09, 0.7))
+    const p = sai(parte(t, 0.45 + i * 0.125, 0.6))
     if (p <= 0) return
     const y = 92 + i * (e + 9)
-    const w = 1180 - 74 * i - 11 * i * i
+    const w = 1180 - 58 * i - 8 * i * i
     c.save()
-    c.beginPath()
-    c.moveTo(0, 0)
     // o ombro da asa
+    c.beginPath()
     c.moveTo(-10, A)
     c.lineTo(-10, 520)
     c.ellipse(420, 520, 430, 428, 0, Math.PI, Math.PI * 1.5)
@@ -282,31 +361,54 @@ function fecho(t: number) {
     c.lineTo(L, A)
     c.closePath()
     c.clip()
-    c.translate((p - 1) * 1500, 0)
+    c.translate((p - 1) * 1500 + Math.sin((t - 1.3 - i * 0.1) * 5) * Math.exp(-Math.max(0, t - 1.3) * 1.6) * (t > 1.3 + i * 0.1 ? 26 : 0), 0)
     c.fillStyle = cor
-    pena(-10, y, w, e)
+    pena(-60, y, w + 50, e)
     c.fill()
     const ombro = [250, 96, 40, 40, 40][i]
-    icone(ic, ombro + 40, y + 41, 90, C.n0, t - 0.8 - i * 0.09)
+    desenho(ic, ombro + 40, y + 41, 90, C.n0, t - 0.75 - i * 0.125)
     escrever(n, ombro + 172, y + 117, { tam: 92 })
     c.restore()
   })
-  subir('Pode', 1120, 512, { tam: 150, cor: C.prata }, t - 1.15)
-  subir('começar', 1120, 654, { tam: 150, cor: C.prata }, t - 1.25)
+  pegaso(1250, 190, 320, C.latao, t - 1.2)
+  subir('Pode', 1190, 690, { tam: 132, cor: C.prata }, t - 1.4, 2)
+  subir('começar', 1190, 814, { tam: 132, cor: C.prata }, t - 1.46, 2)
 }
-function quadro(t: number) {
+
+async function quadro(t: number) {
   c.setTransform(1, 0, 0, 1, 0, 0)
-  if (t < ABRE) return abertura(t)
-  const i = Math.floor((t - ABRE) / CAP)
-  const dentro = t - ABRE - i * CAP
-  // o quadro anterior continua embaixo enquanto a cor nova cobre
-  if (dentro < 0.8) {
-    if (i === 0) abertura(ABRE)
-    else capitulo(CAPITULOS[i - 1], CAP)
+  c.globalAlpha = 1
+  const i = t < FIM_CAPITULOS ? capituloEm(t) : CAPITULOS.length
+  if (i < 0) {
+    await carregar(JANELAS.map((_, k) => janela(k, t)))
+    return abertura(t)
   }
-  if (i < CAPITULOS.length) capitulo(CAPITULOS[i], dentro)
-  else fecho(t - ABRE - CAPITULOS.length * CAP)
+  const dentro = t - (INICIOS[i] ?? FIM_CAPITULOS)
+  const antes = dentro < 0.8 && i > 0 ? fimDe(i - 1) - INICIOS[i - 1] : 0
+  await carregar([...(i < CAPITULOS.length ? vistasDo(i, dentro - ENTRA) : []), ...(antes ? vistasDo(i - 1, antes - ENTRA) : []), ...(!i ? JANELAS.map((_, k) => janela(k, INICIOS[0])) : [])])
+  // o quadro anterior continua embaixo enquanto a cor nova cobre
+  if (antes) capitulo(i - 1, antes)
+  else if (!i && dentro < 0.8) abertura(INICIOS[0])
+  if (i < CAPITULOS.length) capitulo(i, dentro)
+  else fecho(dentro)
 }
+
+/* ---------- som ---------- */
+/** O que acontece nas cenas, já no tempo do vídeo e com o lado da tela em que aparece. */
+const marcasDoVideo = (): Marca[] =>
+  MONTAGEM.flatMap((l, i) => {
+    let de = INICIOS[i] + ENTRA
+    return l.flatMap((nome) => {
+      const { marcas, quadros, qps } = cenas.get(nome)!
+      const ini = de
+      de += duraCena(nome)
+      return marcas.map(([q, n]) => {
+        const [mx, , , cx, , cw] = quadros[Math.min(quadros.length - 1, Math.round(q))]
+        return { t: ini + q / qps / ritmo.get(nome)!, nome: n, x: Math.max(-1, Math.min(1, ((mx - cx) / cw) * 2 - 1)) }
+      })
+    })
+  }).sort((a, b) => a.t - b.t)
+const compor = () => trilha({ inicios: INICIOS, fim: FIM_CAPITULOS, dura: DURA, letras: CAPITULOS.map((x) => x.titulo.length), marcas: marcasDoVideo() })
 
 /* ---------- para o gravador ---------- */
 const b64 = async (b: Blob) => {
@@ -317,21 +419,30 @@ const b64 = async (b: Blob) => {
 }
 Object.assign(window, {
   DURA,
+  CAPA: INICIOS[2] + 7.2,
   async preparar() {
     await Promise.all(['800 100px', '560 50px'].map((f) => document.fonts.load(`${f} "Anek Latin Variable"`, 'Aãç')))
-    for (const p of CAPITULOS.flatMap((x) => x.planos)) imagens.set(p.img, await createImageBitmap(await (await fetch(`/filme/telas/${p.img}.png`)).blob()))
+    for (const n of Object.keys(MONTAGEM).flatMap((k) => MONTAGEM[Number(k)])) cenas.set(n, await (await fetch(`/filme/telas/${n}/cena.json`)).json())
+    const { ritmos } = tempos((n) => cenas.get(n)!.quadros.length / cenas.get(n)!.qps)
+    MONTAGEM.forEach((l, i) => l.forEach((n) => ritmo.set(n, ritmos[i])))
   },
   quadro,
   async foto(t: number, tipo = 'image/jpeg') {
-    quadro(t)
+    await quadro(t)
     return b64(await new Promise<Blob>((r) => tela.toBlob((b) => r(b!), tipo, 0.88)))
   },
   /** Vários instantes em uma folha só, para conferir de uma vez. */
   async folha(ts: number[]) {
     const f = new OffscreenCanvas(1920, Math.ceil(ts.length / 3) * 360)
     const g = f.getContext('2d')!
-    ts.forEach((t, i) => (quadro(t), g.drawImage(tela, (i % 3) * 640, Math.floor(i / 3) * 360, 636, 358)))
+    for (const [i, t] of ts.entries()) await quadro(t), g.drawImage(tela, (i % 3) * 640, Math.floor(i / 3) * 360, 636, 358)
     return b64(await f.convertToBlob({ type: 'image/jpeg', quality: 0.9 }))
+  },
+  medirAtraso,
+  async ouvir() {
+    const b = await compor()
+    const r = await retrato(b, marcasDoVideo(), INICIOS)
+    return JSON.stringify({ medidas: r.medidas, imagem: await b64(r.imagem), wav: await b64(wav(b)) })
   },
   async gravar(fps: number, bitrate: number) {
     const config = { codec: 'avc1.64002a', width: L, height: A, framerate: fps, bitrate, latencyMode: 'quality' as const, hardwareAcceleration: 'prefer-software' as const, avc: { format: 'avc' as const } }
@@ -352,7 +463,7 @@ Object.assign(window, {
     enc.configure(config)
     const total = Math.round(DURA * fps)
     for (let i = 0; i < total; i++) {
-      quadro(i / fps)
+      await quadro(i / fps)
       const f = new VideoFrame(c.getImageData(0, 0, L, A).data, { format: 'RGBX', codedWidth: L, codedHeight: A, timestamp: (i * 1e6) / fps, duration: 1e6 / fps })
       enc.encode(f, { keyFrame: i % (fps * 2) === 0 })
       f.close()
@@ -360,6 +471,7 @@ Object.assign(window, {
       if (falha) throw falha
     }
     await enc.flush()
-    return b64(new Blob([mp4(partes, extra!, L, A, fps) as BlobPart]))
+    const som = await comprimir(await compor(), await medirAtraso())
+    return b64(new Blob([mp4({ partes, avcC: extra!, w: L, h: A, fps }, som) as BlobPart]))
   },
 })
